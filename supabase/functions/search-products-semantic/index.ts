@@ -1,3 +1,4 @@
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -9,6 +10,7 @@ const corsHeaders = {
 
 const GEMINI_MODEL = "gemini-embedding-001";
 const EMBEDDING_DIMENSIONS = 1536;
+const RRF_CONSTANT = 60;
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -29,7 +31,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
-    // Validate the user's access token.
+    // 1. Validate access token.
     const authorization = req.headers.get("Authorization");
 
     if (!authorization?.startsWith("Bearer ")) {
@@ -61,11 +63,18 @@ Deno.serve(async (req: Request) => {
       await supabase.auth.getUser(accessToken);
 
     if (authError || !authData.user) {
-      return jsonResponse({ error: "Invalid or expired access token" }, 401);
+      return jsonResponse(
+        { error: "Invalid or expired access token" },
+        401,
+      );
     }
 
-    // Validate request body.
+    // 2. Validate request body.
     const body = await req.json();
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "Invalid request body" }, 400);
+    }
 
     const query = typeof body.query === "string"
       ? body.query.trim()
@@ -82,16 +91,17 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const matchCount = Math.min(
-      Math.max(Number(body.match_count) || 20, 1),
-      100,
-    );
+    const requestedCount = Number(body.match_count);
+    const matchCount = Number.isFinite(requestedCount)
+      ? Math.min(Math.max(Math.floor(requestedCount), 1), 100)
+      : 20;
 
-    const matchThreshold = Number.isFinite(Number(body.match_threshold))
-      ? Math.min(Math.max(Number(body.match_threshold), 0), 1)
+    const requestedThreshold = Number(body.match_threshold);
+    const matchThreshold = Number.isFinite(requestedThreshold)
+      ? Math.min(Math.max(requestedThreshold, 0), 1)
       : 0.30;
 
-    // Generate the query embedding using Gemini.
+    // 3. Generate Gemini query embedding.
     const geminiResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:embedContent`,
       {
@@ -113,7 +123,6 @@ Deno.serve(async (req: Request) => {
 
     if (!geminiResponse.ok) {
       const errorText = await geminiResponse.text();
-
       console.error("Gemini embedding error:", errorText);
 
       return jsonResponse(
@@ -128,7 +137,10 @@ Deno.serve(async (req: Request) => {
     if (
       !Array.isArray(values) ||
       values.length !== EMBEDDING_DIMENSIONS ||
-      !values.every((value: unknown) => typeof value === "number")
+      !values.every(
+        (value: unknown) =>
+          typeof value === "number" && Number.isFinite(value),
+      )
     ) {
       return jsonResponse(
         { error: "Gemini returned an invalid embedding" },
@@ -136,36 +148,119 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Convert the embedding into pgvector's string representation.
     const queryEmbedding = `[${values.join(",")}]`;
 
-    // Find semantically similar products.
-    const { data: results, error: searchError } = await supabase.rpc(
-      "search_products_semantic",
-      {
+    // 4. Run fuzzy and semantic searches in parallel.
+    const [fuzzyResponse, semanticResponse] = await Promise.all([
+      supabase.rpc("search_products_paginated", {
+        p_query: query,
+        p_page: 0,
+        p_limit: matchCount,
+        p_sort_option: "newest",
+      }),
+
+      supabase.rpc("search_products_semantic", {
         query_embedding: queryEmbedding,
         match_count: matchCount,
         match_threshold: matchThreshold,
-      },
-    );
+      }),
+    ]);
 
-    if (searchError) {
-      console.error("Semantic search RPC error:", searchError);
+    if (fuzzyResponse.error) {
+      console.error("Fuzzy search RPC error:", fuzzyResponse.error);
 
       return jsonResponse(
-        { error: "Failed to search products" },
+        { error: "Fuzzy search failed" },
         500,
       );
     }
 
+    if (semanticResponse.error) {
+      console.error(
+        "Semantic search RPC error:",
+        semanticResponse.error,
+      );
+
+      return jsonResponse(
+        { error: "Semantic search failed" },
+        500,
+      );
+    }
+
+    // 5. Combine rankings using Reciprocal Rank Fusion.
+    const hybridScores = new Map<
+      string,
+      {
+        product_id: string;
+        hybrid_score: number;
+        similarity: number | null;
+        sources: string[];
+      }
+    >();
+
+    // Add fuzzy results.
+    (fuzzyResponse.data ?? []).forEach(
+      (product: { id: string }, index: number) => {
+        const id = product.id;
+
+        if (!id) return;
+
+        const score = 1 / (RRF_CONSTANT + index + 1);
+
+        hybridScores.set(id, {
+          product_id: id,
+          hybrid_score: score,
+          similarity: null,
+          sources: ["fuzzy"],
+        });
+      },
+    );
+
+    // Add semantic results.
+    (semanticResponse.data ?? []).forEach(
+      (
+        result: {
+          product_id: string;
+          similarity: number;
+        },
+        index: number,
+      ) => {
+        const id = result.product_id;
+
+        if (!id) return;
+
+        const score = 1 / (RRF_CONSTANT + index + 1);
+        const existing = hybridScores.get(id);
+
+        if (existing) {
+          existing.hybrid_score += score;
+          existing.similarity = result.similarity;
+          existing.sources.push("semantic");
+        } else {
+          hybridScores.set(id, {
+            product_id: id,
+            hybrid_score: score,
+            similarity: result.similarity,
+            sources: ["semantic"],
+          });
+        }
+      },
+    );
+
+    // 6. Sort combined results by hybrid score.
+    const results = Array.from(hybridScores.values())
+      .sort((a, b) => b.hybrid_score - a.hybrid_score)
+      .slice(0, matchCount);
+
     return jsonResponse({
       success: true,
       query,
-      count: results?.length ?? 0,
-      results: results ?? [],
+      search_type: "hybrid",
+      count: results.length,
+      results,
     });
   } catch (error) {
-    console.error("Semantic search error:", error);
+    console.error("Hybrid search error:", error);
 
     return jsonResponse(
       { error: "An unexpected error occurred" },
