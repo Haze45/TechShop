@@ -27,6 +27,7 @@ import '../../features/products/domain/entities/product_entity.dart';
 import '../../features/products/presentation/screens/product_details_screen.dart';
 import '../../features/products/presentation/screens/product_list_screen.dart';
 import '../../features/recently_viewed/presentation/screens/recently_viewed_screen.dart';
+import '../../features/search/presentation/screens/search_results_screen.dart';
 import '../../features/search/presentation/screens/search_screen.dart';
 import '../../features/settings/presentation/screens/about_screen.dart';
 import '../../features/settings/presentation/screens/privacy_policy_screen.dart';
@@ -114,6 +115,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/search',
         builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
+        path: '/search/results',
+        builder: (context, state) {
+          final query = state.uri.queryParameters['q'] ?? '';
+
+          return SearchResultsScreen(query: query);
+        },
       ),
       GoRoute(
         path: '/profile',

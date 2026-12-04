@@ -113,3 +113,21 @@ final relatedProductsProvider =
         limit: 10,
       );
     });
+
+final searchResultsProvider =
+    FutureProvider.family<List<ProductEntity>, String>((ref, query) {
+      return ref.watch(searchProductsUseCaseProvider)(
+        query,
+        page: 0,
+        limit: 20,
+      );
+    });
+
+final searchSuggestionsProvider =
+FutureProvider.family<List<ProductEntity>, String>((ref, query) {
+  return ref.watch(searchProductsUseCaseProvider)(
+    query,
+    page: 0,
+    limit: 5,
+  );
+});
