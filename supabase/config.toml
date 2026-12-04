@@ -486,3 +486,25 @@ entrypoint = "./functions/generate-product-embedding/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/generate-product-embedding/*.html" ]
+
+[functions.generate-product-embeddings-batch]
+enabled = true
+verify_jwt = false
+import_map = "./functions/generate-product-embeddings-batch/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/generate-product-embeddings-batch/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/generate-product-embeddings-batch/*.html" ]
+
+[functions.search-products-semantic]
+enabled = true
+verify_jwt = false
+import_map = "./functions/search-products-semantic/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/search-products-semantic/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/search-products-semantic/*.html" ]
