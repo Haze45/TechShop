@@ -10,13 +10,11 @@ import '../../../recently_viewed/presentation/widgets/recently_viewed_section.da
 import '../../../wishlist/presentation/viewmodels/wishlist_viewmodel.dart';
 import '../../domain/entities/product_entity.dart';
 import '../providers/product_providers.dart';
-import '../providers/recent_search_provider.dart';
 import '../providers/recommendation_providers.dart';
 import '../viewmodels/product_state.dart';
 import '../widgets/personalized_recommendations_section.dart';
 import '../widgets/product_card.dart';
 import '../widgets/promotional_banner_carousel.dart';
-import '../widgets/search_suggestions.dart';
 
 class ProductListScreen extends ConsumerStatefulWidget {
   const ProductListScreen({super.key});
@@ -26,49 +24,11 @@ class ProductListScreen extends ConsumerStatefulWidget {
 }
 
 class _ProductListScreenState extends ConsumerState<ProductListScreen> {
-  final TextEditingController _searchController = TextEditingController();
   final GlobalKey _allProductsKey = GlobalKey();
-  Timer? _debounce;
 
   @override
   void dispose() {
-    _debounce?.cancel();
-    _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _search(String query) async {
-    await ref.read(productViewModelProvider.notifier).searchProducts(query);
-  }
-
-  Future<void> _submitSearch(String query) async {
-    final value = query.trim();
-
-    if (value.isEmpty) {
-      await _clearSearch();
-      return;
-    }
-
-    _debounce?.cancel();
-
-    ref.read(recentSearchProvider.notifier).addSearch(value);
-
-    await _search(value);
-  }
-
-  void _onSearchChanged(String query) {
-    _debounce?.cancel();
-
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      _search(query);
-    });
-  }
-
-  Future<void> _clearSearch() async {
-    _debounce?.cancel();
-    _searchController.clear();
-
-    await ref.read(productViewModelProvider.notifier).clearFilters();
   }
 
   Future<void> _refresh() async {
@@ -205,34 +165,24 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: TextField(
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                onChanged: _onSearchChanged,
-                onSubmitted: _submitSearch,
-                decoration: InputDecoration(
-                  hintText: 'Search smartphones and laptops',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(
-                    onPressed: _clearSearch,
-                    icon: const Icon(Icons.close),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => context.push('/search'),
+                child: IgnorePointer(
+                  child: TextField(
+                    readOnly: true,
+                    decoration: InputDecoration(
+                      hintText: 'Search smartphones and laptops',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: const Icon(Icons.mic_none),
+                      filled: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
-
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SearchSuggestions(
-                onSearchSelected: (query) {
-                  _searchController.text = query;
-                  _submitSearch(query);
-                },
               ),
             ),
           ),
@@ -332,8 +282,12 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       if (productState.searchQuery.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         FilledButton(
-                          onPressed: _clearSearch,
-                          child: const Text('Clear Search'),
+                          onPressed: () {
+                            ref
+                                .read(productViewModelProvider.notifier)
+                                .clearFilters();
+                          },
+                          child: const Text('Clear Filters'),
                         ),
                       ],
                     ],
@@ -527,7 +481,6 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 color: const Color(0xFF1565C0),
                 isSelected: state.selectedCategoryId == null,
                 onTap: () {
-                  _searchController.clear();
                   ref.read(productViewModelProvider.notifier).clearFilters();
                 },
               ),
@@ -546,8 +499,6 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       : const Color(0xFF6A1B9A),
                   isSelected: state.selectedCategoryId == id,
                   onTap: () {
-                    _searchController.clear();
-
                     ref
                         .read(productViewModelProvider.notifier)
                         .filterByCategory(id);

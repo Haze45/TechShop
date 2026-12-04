@@ -30,7 +30,7 @@ class DeviceTokenService {
     }
 
     // Register again whenever Firebase refreshes the FCM token.
-    _tokenSubscription = _messaging.onTokenRefresh.listen((token) {
+    _tokenSubscription = _messaging.onRegistered.listen((token) {
       _saveToken(token);
     });
 

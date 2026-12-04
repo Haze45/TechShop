@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/supabase_provider.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../domain/entities/cart_entity.dart';
 import '../providers/cart_providers.dart';
 import 'cart_state.dart';
 

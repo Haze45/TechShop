@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../domain/entities/wishlist_entity.dart';
 import '../providers/wishlist_providers.dart';
 import 'wishlist_state.dart';
 
