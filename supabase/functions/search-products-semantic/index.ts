@@ -12,6 +12,10 @@ const GEMINI_MODEL = "gemini-embedding-001";
 const EMBEDDING_DIMENSIONS = 1536;
 const RRF_CONSTANT = 60;
 
+const PAGE_SIZE_MAX = 20;
+const MAX_CANDIDATES = 100;
+const MAX_PAGE = 4;
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -45,7 +49,6 @@ Deno.serve(async (req: Request) => {
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
 
-    // Supabase credentials are required even for fuzzy fallback.
     if (!supabaseUrl || !supabaseAnonKey) {
       return jsonResponse(
         { error: "Supabase environment variables are missing" },
@@ -72,10 +75,22 @@ Deno.serve(async (req: Request) => {
     }
 
     // 3. Validate request body.
-    const body = await req.json();
+    let body: Record<string, unknown>;
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return jsonResponse({ error: "Invalid request body" }, 400);
+    try {
+      const parsedBody = await req.json();
+
+      if (
+        !parsedBody ||
+        typeof parsedBody !== "object" ||
+        Array.isArray(parsedBody)
+      ) {
+        return jsonResponse({ error: "Invalid request body" }, 400);
+      }
+
+      body = parsedBody as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: "Invalid JSON request body" }, 400);
     }
 
     const query = typeof body.query === "string"
@@ -93,17 +108,44 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const requestedCount = Number(body.match_count);
-    const matchCount = Number.isFinite(requestedCount)
-      ? Math.min(Math.max(Math.floor(requestedCount), 1), 100)
-      : 20;
+    // 4. Validate pagination.
+    const requestedPage = Number(body.page);
+    const page = Number.isFinite(requestedPage)
+      ? Math.max(Math.floor(requestedPage), 0)
+      : 0;
+
+    const requestedPageSize = Number(body.page_size);
+    const pageSize = Number.isFinite(requestedPageSize)
+      ? Math.min(
+        Math.max(Math.floor(requestedPageSize), 1),
+        PAGE_SIZE_MAX,
+      )
+      : PAGE_SIZE_MAX;
+
+    // Hybrid candidate retrieval is capped at 100 results.
+    if (page > MAX_PAGE) {
+      return jsonResponse(
+        {
+          error: "Maximum hybrid search page reached",
+          max_page: MAX_PAGE,
+          max_page_size: PAGE_SIZE_MAX,
+        },
+        400,
+      );
+    }
+
+    // Fetch one extra candidate to determine whether another page exists.
+    const candidateCount = Math.min(
+      (page + 1) * pageSize + 1,
+      MAX_CANDIDATES,
+    );
 
     const requestedThreshold = Number(body.match_threshold);
     const matchThreshold = Number.isFinite(requestedThreshold)
       ? Math.min(Math.max(requestedThreshold, 0), 1)
       : 0.30;
 
-    // 4. Fuzzy-only fallback.
+    // 5. Fuzzy-only fallback.
     const runFuzzyFallback = async (reason: string) => {
       console.warn("Using fuzzy-only fallback:", reason);
 
@@ -111,8 +153,8 @@ Deno.serve(async (req: Request) => {
         "search_products_paginated",
         {
           p_query: query,
-          p_page: 0,
-          p_limit: matchCount,
+          p_page: page,
+          p_limit: pageSize,
           p_sort_option: "newest",
         },
       );
@@ -126,7 +168,9 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      const results = (data ?? []).map(
+      const products = data ?? [];
+
+      const results = products.map(
         (product: { id: string }, index: number) => ({
           product_id: product.id,
           hybrid_score: 1 / (RRF_CONSTANT + index + 1),
@@ -140,17 +184,23 @@ Deno.serve(async (req: Request) => {
         query,
         search_type: "fuzzy_fallback",
         fallback_reason: reason,
+        page,
+        page_size: pageSize,
         count: results.length,
+        has_more: results.length === pageSize,
+        pagination_limited: false,
         results,
       });
     };
 
-    // 5. Check Gemini API key.
+    // 6. Check Gemini API key.
     if (!geminiApiKey) {
-      return await runFuzzyFallback("Gemini API key is not configured");
+      return await runFuzzyFallback(
+        "Gemini API key is not configured",
+      );
     }
 
-    // 6. Generate Gemini query embedding.
+    // 7. Generate Gemini query embedding.
     let geminiResponse: Response;
 
     try {
@@ -185,7 +235,22 @@ Deno.serve(async (req: Request) => {
       return await runFuzzyFallback("Gemini API unavailable");
     }
 
-    const geminiData = await geminiResponse.json();
+    let geminiData: {
+      embedding?: {
+        values?: unknown[];
+      };
+    };
+
+    try {
+      geminiData = await geminiResponse.json();
+    } catch (error) {
+      console.error("Gemini JSON parsing error:", error);
+
+      return await runFuzzyFallback(
+        "Gemini returned an invalid response",
+      );
+    }
+
     const values = geminiData.embedding?.values;
 
     if (
@@ -201,18 +266,18 @@ Deno.serve(async (req: Request) => {
 
     const queryEmbedding = `[${values.join(",")}]`;
 
-    // 7. Run fuzzy and semantic searches in parallel.
+    // 8. Run fuzzy and semantic searches in parallel.
     const [fuzzyResponse, semanticResponse] = await Promise.all([
       supabase.rpc("search_products_paginated", {
         p_query: query,
         p_page: 0,
-        p_limit: matchCount,
+        p_limit: candidateCount,
         p_sort_option: "newest",
       }),
 
       supabase.rpc("search_products_semantic", {
         query_embedding: queryEmbedding,
-        match_count: matchCount,
+        match_count: candidateCount,
         match_threshold: matchThreshold,
       }),
     ]);
@@ -232,10 +297,12 @@ Deno.serve(async (req: Request) => {
         semanticResponse.error,
       );
 
-      return await runFuzzyFallback("Semantic database search failed");
+      return await runFuzzyFallback(
+        "Semantic database search failed",
+      );
     }
 
-    // 8. Combine rankings using Reciprocal Rank Fusion.
+    // 9. Combine rankings using Reciprocal Rank Fusion.
     const hybridScores = new Map<
       string,
       {
@@ -295,16 +362,27 @@ Deno.serve(async (req: Request) => {
       },
     );
 
-    // 9. Sort combined results.
-    const results = Array.from(hybridScores.values())
-      .sort((a, b) => b.hybrid_score - a.hybrid_score)
-      .slice(0, matchCount);
+    // 10. Sort combined results and extract requested page.
+    const sortedResults = Array.from(hybridScores.values())
+      .sort((a, b) => b.hybrid_score - a.hybrid_score);
+
+    const startIndex = page * pageSize;
+    const endIndex = startIndex + pageSize;
+
+    const results = sortedResults.slice(startIndex, endIndex);
+
+    const hasMore = sortedResults.length > endIndex;
+    const paginationLimited = candidateCount >= MAX_CANDIDATES;
 
     return jsonResponse({
       success: true,
       query,
       search_type: "hybrid",
+      page,
+      page_size: pageSize,
       count: results.length,
+      has_more: hasMore,
+      pagination_limited: paginationLimited,
       results,
     });
   } catch (error) {
