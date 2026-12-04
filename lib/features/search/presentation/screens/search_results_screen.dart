@@ -19,6 +19,8 @@ class SearchResultsScreen extends ConsumerStatefulWidget {
 class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   static const int _pageSize = 20;
   String _sortOption = 'relevance';
+  int? _selectedCategoryId;
+  int? _selectedBrandId;
 
   List<ProductEntity> get _sortedProducts {
     final products = List<ProductEntity>.from(_products);
@@ -39,6 +41,19 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     }
 
     return products;
+  }
+
+  List<ProductEntity> get _filteredProducts {
+    return _sortedProducts.where((product) {
+      final matchesCategory =
+          _selectedCategoryId == null ||
+          product.categoryId == _selectedCategoryId;
+
+      final matchesBrand =
+          _selectedBrandId == null || product.brandId == _selectedBrandId;
+
+      return matchesCategory && matchesBrand;
+    }).toList();
   }
 
   final ScrollController _scrollController = ScrollController();
@@ -278,9 +293,81 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     return const SizedBox(height: 16);
   }
 
+  Widget _buildCategoryFilter() {
+    final categoriesAsync = ref.watch(searchFilterCategoriesProvider);
+
+    return categoriesAsync.when(
+      loading: () =>
+          const SizedBox(width: 110, child: LinearProgressIndicator()),
+      error: (_, _) => const Text('Categories unavailable'),
+      data: (categories) {
+        return DropdownButton<int?>(
+          value: _selectedCategoryId,
+          hint: const Text('Category'),
+          underline: const SizedBox(),
+          items: [
+            const DropdownMenuItem<int?>(
+              value: null,
+              child: Text('All categories'),
+            ),
+            ...categories.map((category) {
+              final id = (category['id'] as num).toInt();
+
+              return DropdownMenuItem<int?>(
+                value: id,
+                child: Text(category['name'].toString()),
+              );
+            }),
+          ],
+          onChanged: (value) {
+            setState(() {
+              _selectedCategoryId = value;
+            });
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildBrandFilter() {
+    final brandsAsync = ref.watch(searchFilterBrandsProvider);
+
+    return brandsAsync.when(
+      loading: () =>
+          const SizedBox(width: 90, child: LinearProgressIndicator()),
+      error: (_, _) => const Text('Brands unavailable'),
+      data: (brands) {
+        return DropdownButton<int?>(
+          value: _selectedBrandId,
+          hint: const Text('Brand'),
+          underline: const SizedBox(),
+          items: [
+            const DropdownMenuItem<int?>(
+              value: null,
+              child: Text('All brands'),
+            ),
+            ...brands.map((brand) {
+              final id = (brand['id'] as num).toInt();
+
+              return DropdownMenuItem<int?>(
+                value: id,
+                child: Text(brand['name'].toString()),
+              );
+            }),
+          ],
+          onChanged: (value) {
+            setState(() {
+              _selectedBrandId = value;
+            });
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final displayedProducts = _sortedProducts;
+    final displayedProducts = _filteredProducts;
     return Scaffold(
       appBar: AppBar(
         title: Text('Results for "${widget.query}"'),
@@ -302,33 +389,48 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
-                Expanded(
-                  child: GridView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(12),
-                    itemCount: displayedProducts.length + 1,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 0.62,
-                        ),
-                    itemBuilder: (context, index) {
-                      if (index == displayedProducts.length) {
-                        return _buildPaginationFooter();
-                      }
-
-                      final product = displayedProducts[index];
-
-                      return ProductCard(
-                        product: product,
-                        onTap: () {
-                          context.push('/product/${product.id}');
-                        },
-                      );
-                    },
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Expanded(child: _buildCategoryFilter()),
+                      const SizedBox(width: 12),
+                      Expanded(child: _buildBrandFilter()),
+                    ],
                   ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: displayedProducts.isEmpty
+                      ? const Center(
+                          child: Text('No products match the selected filters'),
+                        )
+                      : GridView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(12),
+                          itemCount: displayedProducts.length + 1,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: 0.62,
+                              ),
+                          itemBuilder: (context, index) {
+                            if (index == displayedProducts.length) {
+                              return _buildPaginationFooter();
+                            }
+
+                            final product = displayedProducts[index];
+
+                            return ProductCard(
+                              product: product,
+                              onTap: () {
+                                context.push('/product/${product.id}');
+                              },
+                            );
+                          },
+                        ),
                 ),
               ],
             ),

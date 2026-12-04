@@ -135,3 +135,14 @@ final semanticSearchResultsProvider =
           .watch(searchProductsUseCaseProvider)
           .semanticSearch(query, page: 0, pageSize: 20, matchThreshold: 0.30);
     });
+
+final searchFilterCategoriesProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) {
+      return ref.watch(getCategoriesUseCaseProvider)();
+    });
+
+final searchFilterBrandsProvider = FutureProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
+  return ref.watch(getBrandsUseCaseProvider)();
+});
