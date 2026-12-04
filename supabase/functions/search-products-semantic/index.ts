@@ -27,11 +27,12 @@ Deno.serve(async (req: Request) => {
     });
 
   try {
+    // 1. Validate HTTP method.
     if (req.method !== "POST") {
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
-    // 1. Validate access token.
+    // 2. Validate access token.
     const authorization = req.headers.get("Authorization");
 
     if (!authorization?.startsWith("Bearer ")) {
@@ -44,9 +45,10 @@ Deno.serve(async (req: Request) => {
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
 
-    if (!supabaseUrl || !supabaseAnonKey || !geminiApiKey) {
+    // Supabase credentials are required even for fuzzy fallback.
+    if (!supabaseUrl || !supabaseAnonKey) {
       return jsonResponse(
-        { error: "Required environment variables are missing" },
+        { error: "Supabase environment variables are missing" },
         500,
       );
     }
@@ -69,7 +71,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 2. Validate request body.
+    // 3. Validate request body.
     const body = await req.json();
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -101,34 +103,86 @@ Deno.serve(async (req: Request) => {
       ? Math.min(Math.max(requestedThreshold, 0), 1)
       : 0.30;
 
-    // 3. Generate Gemini query embedding.
-    const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:embedContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": geminiApiKey,
+    // 4. Fuzzy-only fallback.
+    const runFuzzyFallback = async (reason: string) => {
+      console.warn("Using fuzzy-only fallback:", reason);
+
+      const { data, error } = await supabase.rpc(
+        "search_products_paginated",
+        {
+          p_query: query,
+          p_page: 0,
+          p_limit: matchCount,
+          p_sort_option: "newest",
         },
-        body: JSON.stringify({
-          model: `models/${GEMINI_MODEL}`,
-          content: {
-            parts: [{ text: query }],
-          },
-          taskType: "RETRIEVAL_QUERY",
-          outputDimensionality: EMBEDDING_DIMENSIONS,
+      );
+
+      if (error) {
+        console.error("Fuzzy fallback error:", error);
+
+        return jsonResponse(
+          { error: "Fuzzy fallback search failed" },
+          500,
+        );
+      }
+
+      const results = (data ?? []).map(
+        (product: { id: string }, index: number) => ({
+          product_id: product.id,
+          hybrid_score: 1 / (RRF_CONSTANT + index + 1),
+          similarity: null,
+          sources: ["fuzzy"],
         }),
-      },
-    );
+      );
+
+      return jsonResponse({
+        success: true,
+        query,
+        search_type: "fuzzy_fallback",
+        fallback_reason: reason,
+        count: results.length,
+        results,
+      });
+    };
+
+    // 5. Check Gemini API key.
+    if (!geminiApiKey) {
+      return await runFuzzyFallback("Gemini API key is not configured");
+    }
+
+    // 6. Generate Gemini query embedding.
+    let geminiResponse: Response;
+
+    try {
+      geminiResponse = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:embedContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiApiKey,
+          },
+          body: JSON.stringify({
+            model: `models/${GEMINI_MODEL}`,
+            content: {
+              parts: [{ text: query }],
+            },
+            taskType: "RETRIEVAL_QUERY",
+            outputDimensionality: EMBEDDING_DIMENSIONS,
+          }),
+        },
+      );
+    } catch (error) {
+      console.error("Gemini network error:", error);
+
+      return await runFuzzyFallback("Gemini API request failed");
+    }
 
     if (!geminiResponse.ok) {
       const errorText = await geminiResponse.text();
       console.error("Gemini embedding error:", errorText);
 
-      return jsonResponse(
-        { error: "Failed to generate search embedding" },
-        502,
-      );
+      return await runFuzzyFallback("Gemini API unavailable");
     }
 
     const geminiData = await geminiResponse.json();
@@ -142,15 +196,12 @@ Deno.serve(async (req: Request) => {
           typeof value === "number" && Number.isFinite(value),
       )
     ) {
-      return jsonResponse(
-        { error: "Gemini returned an invalid embedding" },
-        502,
-      );
+      return await runFuzzyFallback("Invalid Gemini embedding");
     }
 
     const queryEmbedding = `[${values.join(",")}]`;
 
-    // 4. Run fuzzy and semantic searches in parallel.
+    // 7. Run fuzzy and semantic searches in parallel.
     const [fuzzyResponse, semanticResponse] = await Promise.all([
       supabase.rpc("search_products_paginated", {
         p_query: query,
@@ -181,13 +232,10 @@ Deno.serve(async (req: Request) => {
         semanticResponse.error,
       );
 
-      return jsonResponse(
-        { error: "Semantic search failed" },
-        500,
-      );
+      return await runFuzzyFallback("Semantic database search failed");
     }
 
-    // 5. Combine rankings using Reciprocal Rank Fusion.
+    // 8. Combine rankings using Reciprocal Rank Fusion.
     const hybridScores = new Map<
       string,
       {
@@ -247,7 +295,7 @@ Deno.serve(async (req: Request) => {
       },
     );
 
-    // 6. Sort combined results by hybrid score.
+    // 9. Sort combined results.
     const results = Array.from(hybridScores.values())
       .sort((a, b) => b.hybrid_score - a.hybrid_score)
       .slice(0, matchCount);
