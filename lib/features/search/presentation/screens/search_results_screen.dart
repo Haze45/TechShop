@@ -43,24 +43,12 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     return products;
   }
 
-  List<ProductEntity> get _filteredProducts {
-    return _sortedProducts.where((product) {
-      final matchesCategory =
-          _selectedCategoryId == null ||
-          product.categoryId == _selectedCategoryId;
-
-      final matchesBrand =
-          _selectedBrandId == null || product.brandId == _selectedBrandId;
-
-      return matchesCategory && matchesBrand;
-    }).toList();
-  }
-
   final ScrollController _scrollController = ScrollController();
 
   List<ProductEntity> _products = [];
 
   int _currentPage = 0;
+  int _requestVersion = 0;
 
   bool _isInitialLoading = true;
   bool _isLoadingMore = false;
@@ -89,9 +77,12 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   }
 
   Future<void> _loadInitialResults() async {
+    final requestVersion = ++_requestVersion;
+
     setState(() {
       _isInitialLoading = true;
       _initialError = null;
+      _loadMoreError = null;
       _products = [];
       _currentPage = 0;
       _hasMore = true;
@@ -105,9 +96,11 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             page: 0,
             pageSize: _pageSize,
             matchThreshold: 0.30,
+            categoryId: _selectedCategoryId,
+            brandId: _selectedBrandId,
           );
 
-      if (!mounted) return;
+      if (!mounted || requestVersion != _requestVersion) return;
 
       setState(() {
         _products = result.products;
@@ -116,7 +109,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
         _isInitialLoading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestVersion != _requestVersion) return;
 
       setState(() {
         _initialError = error.toString();
@@ -143,12 +136,13 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
       return;
     }
 
+    final requestVersion = _requestVersion;
+    final nextPage = _currentPage + 1;
+
     setState(() {
       _isLoadingMore = true;
       _loadMoreError = null;
     });
-
-    final nextPage = _currentPage + 1;
 
     try {
       final result = await ref
@@ -158,12 +152,13 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             page: nextPage,
             pageSize: _pageSize,
             matchThreshold: 0.30,
+            categoryId: _selectedCategoryId,
+            brandId: _selectedBrandId,
           );
 
-      if (!mounted) return;
+      if (!mounted || requestVersion != _requestVersion) return;
 
       setState(() {
-        // Avoid duplicate products if a page overlaps a previous page.
         final existingIds = _products.map((product) => product.id).toSet();
 
         final newProducts = result.products
@@ -176,7 +171,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
         _isLoadingMore = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestVersion != _requestVersion) return;
 
       setState(() {
         _loadMoreError = error.toString();
@@ -320,9 +315,13 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             }),
           ],
           onChanged: (value) {
+            if (_selectedCategoryId == value) return;
+
             setState(() {
               _selectedCategoryId = value;
             });
+
+            _loadInitialResults();
           },
         );
       },
@@ -356,9 +355,13 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             }),
           ],
           onChanged: (value) {
+            if (_selectedBrandId == value) return;
+
             setState(() {
               _selectedBrandId = value;
             });
+
+            _loadInitialResults();
           },
         );
       },
@@ -367,7 +370,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final displayedProducts = _filteredProducts;
+    final displayedProducts = _sortedProducts;
     return Scaffold(
       appBar: AppBar(
         title: Text('Results for "${widget.query}"'),

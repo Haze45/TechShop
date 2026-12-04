@@ -16,11 +16,9 @@ const PAGE_SIZE_MAX = 20;
 const MAX_CANDIDATES = 100;
 const MAX_PAGE = 4;
 
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+type RequestBody = Record<string, unknown>;
 
+Deno.serve(async (req: Request) => {
   const jsonResponse = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), {
       status,
@@ -29,6 +27,10 @@ Deno.serve(async (req: Request) => {
         "Content-Type": "application/json",
       },
     });
+
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
 
   try {
     // 1. Validate HTTP method.
@@ -75,7 +77,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // 3. Validate request body.
-    let body: Record<string, unknown>;
+    let body: RequestBody;
 
     try {
       const parsedBody = await req.json();
@@ -88,7 +90,7 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: "Invalid request body" }, 400);
       }
 
-      body = parsedBody as Record<string, unknown>;
+      body = parsedBody as RequestBody;
     } catch {
       return jsonResponse({ error: "Invalid JSON request body" }, 400);
     }
@@ -122,7 +124,6 @@ Deno.serve(async (req: Request) => {
       )
       : PAGE_SIZE_MAX;
 
-    // Hybrid candidate retrieval is capped at 100 results.
     if (page > MAX_PAGE) {
       return jsonResponse(
         {
@@ -134,28 +135,80 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Fetch one extra candidate to determine whether another page exists.
-    const candidateCount = Math.min(
-      (page + 1) * pageSize + 1,
-      MAX_CANDIDATES,
-    );
+    // 5. Validate optional category and brand IDs.
+    const parseOptionalId = (
+      value: unknown,
+      fieldName: string,
+    ): number | null => {
+      if (value === null || value === undefined) {
+        return null;
+      }
 
+      // Reject empty strings and non-numeric values.
+      if (
+        value === "" ||
+        typeof value === "boolean" ||
+        typeof value === "object"
+      ) {
+        throw new Error(
+          `${fieldName} must be a positive integer or null`,
+        );
+      }
+
+      const parsed = Number(value);
+
+      if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+        throw new Error(
+          `${fieldName} must be a positive integer or null`,
+        );
+      }
+
+      return parsed;
+    };
+
+    let categoryId: number | null;
+    let brandId: number | null;
+
+    try {
+      categoryId = parseOptionalId(body.category_id, "category_id");
+      brandId = parseOptionalId(body.brand_id, "brand_id");
+    } catch (error) {
+      return jsonResponse(
+        {
+          error: error instanceof Error
+            ? error.message
+            : "Invalid filter parameters",
+        },
+        400,
+      );
+    }
+
+    // 6. Validate semantic similarity threshold.
     const requestedThreshold = Number(body.match_threshold);
     const matchThreshold = Number.isFinite(requestedThreshold)
       ? Math.min(Math.max(requestedThreshold, 0), 1)
       : 0.30;
 
-    // 5. Fuzzy-only fallback.
+    // Hybrid candidate retrieval is capped at 100 results.
+    const candidateCount = Math.min(
+      (page + 1) * pageSize + 1,
+      MAX_CANDIDATES,
+    );
+
+    // 7. Fuzzy-only fallback.
+    // This also applies category and brand filters.
     const runFuzzyFallback = async (reason: string) => {
       console.warn("Using fuzzy-only fallback:", reason);
 
       const { data, error } = await supabase.rpc(
-        "search_products_paginated",
+        "search_products_filtered",
         {
           p_query: query,
           p_page: page,
           p_limit: pageSize,
           p_sort_option: "newest",
+          p_category_id: categoryId,
+          p_brand_id: brandId,
         },
       );
 
@@ -189,18 +242,22 @@ Deno.serve(async (req: Request) => {
         count: results.length,
         has_more: results.length === pageSize,
         pagination_limited: false,
+        filters: {
+          category_id: categoryId,
+          brand_id: brandId,
+        },
         results,
       });
     };
 
-    // 6. Check Gemini API key.
+    // 8. Check Gemini API key.
     if (!geminiApiKey) {
       return await runFuzzyFallback(
         "Gemini API key is not configured",
       );
     }
 
-    // 7. Generate Gemini query embedding.
+    // 9. Generate Gemini query embedding.
     let geminiResponse: Response;
 
     try {
@@ -225,14 +282,18 @@ Deno.serve(async (req: Request) => {
     } catch (error) {
       console.error("Gemini network error:", error);
 
-      return await runFuzzyFallback("Gemini API request failed");
+      return await runFuzzyFallback(
+        "Gemini API request failed",
+      );
     }
 
     if (!geminiResponse.ok) {
       const errorText = await geminiResponse.text();
       console.error("Gemini embedding error:", errorText);
 
-      return await runFuzzyFallback("Gemini API unavailable");
+      return await runFuzzyFallback(
+        "Gemini API unavailable",
+      );
     }
 
     let geminiData: {
@@ -261,24 +322,30 @@ Deno.serve(async (req: Request) => {
           typeof value === "number" && Number.isFinite(value),
       )
     ) {
-      return await runFuzzyFallback("Invalid Gemini embedding");
+      return await runFuzzyFallback(
+        "Invalid Gemini embedding",
+      );
     }
 
     const queryEmbedding = `[${values.join(",")}]`;
 
-    // 8. Run fuzzy and semantic searches in parallel.
+    // 10. Run filtered fuzzy and semantic searches in parallel.
     const [fuzzyResponse, semanticResponse] = await Promise.all([
-      supabase.rpc("search_products_paginated", {
+      supabase.rpc("search_products_filtered", {
         p_query: query,
         p_page: 0,
         p_limit: candidateCount,
         p_sort_option: "newest",
+        p_category_id: categoryId,
+        p_brand_id: brandId,
       }),
 
-      supabase.rpc("search_products_semantic", {
+      supabase.rpc("search_products_semantic_filtered", {
         query_embedding: queryEmbedding,
         match_count: candidateCount,
         match_threshold: matchThreshold,
+        p_category_id: categoryId,
+        p_brand_id: brandId,
       }),
     ]);
 
@@ -302,7 +369,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 9. Combine rankings using Reciprocal Rank Fusion.
+    // 11. Combine rankings using Reciprocal Rank Fusion.
     const hybridScores = new Map<
       string,
       {
@@ -362,7 +429,7 @@ Deno.serve(async (req: Request) => {
       },
     );
 
-    // 10. Sort combined results and extract requested page.
+    // 12. Sort combined results and extract requested page.
     const sortedResults = Array.from(hybridScores.values())
       .sort((a, b) => b.hybrid_score - a.hybrid_score);
 
@@ -383,6 +450,10 @@ Deno.serve(async (req: Request) => {
       count: results.length,
       has_more: hasMore,
       pagination_limited: paginationLimited,
+      filters: {
+        category_id: categoryId,
+        brand_id: brandId,
+      },
       results,
     });
   } catch (error) {

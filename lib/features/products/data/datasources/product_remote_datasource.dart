@@ -189,6 +189,8 @@ class ProductRemoteDataSource {
     int page = 0,
     int pageSize = 20,
     double matchThreshold = 0.30,
+    int? categoryId,
+    int? brandId,
   }) async {
     final searchQuery = query.trim();
 
@@ -209,6 +211,8 @@ class ProductRemoteDataSource {
         'page': page,
         'page_size': pageSize,
         'match_threshold': matchThreshold,
+        'category_id': categoryId,
+        'brand_id': brandId,
       },
     );
 

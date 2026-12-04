@@ -38,6 +38,8 @@ abstract class ProductRepository {
     int page = 0,
     int pageSize = 20,
     double matchThreshold = 0.30,
+    int? categoryId,
+    int? brandId,
   });
 
   Future<List<ProductEntity>> getRelatedProducts({

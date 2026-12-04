@@ -26,12 +26,16 @@ class SearchProductsUseCase {
     int page = 0,
     int pageSize = 20,
     double matchThreshold = 0.30,
+    int? categoryId,
+    int? brandId,
   }) {
     return repository.searchProductsSemantic(
       query,
       page: page,
       pageSize: pageSize,
       matchThreshold: matchThreshold,
+      categoryId: categoryId,
+      brandId: brandId,
     );
   }
 }
