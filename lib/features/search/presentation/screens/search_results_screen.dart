@@ -18,6 +18,28 @@ class SearchResultsScreen extends ConsumerStatefulWidget {
 
 class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   static const int _pageSize = 20;
+  String _sortOption = 'relevance';
+
+  List<ProductEntity> get _sortedProducts {
+    final products = List<ProductEntity>.from(_products);
+
+    switch (_sortOption) {
+      case 'price_low':
+        products.sort((a, b) => a.price.compareTo(b.price));
+        break;
+
+      case 'price_high':
+        products.sort((a, b) => b.price.compareTo(a.price));
+        break;
+
+      case 'relevance':
+      default:
+        // Preserve the original hybrid search ranking.
+        break;
+    }
+
+    return products;
+  }
 
   final ScrollController _scrollController = ScrollController();
 
@@ -148,6 +170,30 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     }
   }
 
+  Widget _buildSortMenu() {
+    return PopupMenuButton<String>(
+      tooltip: 'Sort products',
+      initialValue: _sortOption,
+      icon: const Icon(Icons.sort),
+      onSelected: (value) {
+        setState(() {
+          _sortOption = value;
+        });
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: 'relevance', child: Text('Relevance')),
+        const PopupMenuItem(
+          value: 'price_low',
+          child: Text('Price: Low to High'),
+        ),
+        const PopupMenuItem(
+          value: 'price_high',
+          child: Text('Price: High to Low'),
+        ),
+      ],
+    );
+  }
+
   Widget _buildInitialError() {
     return Center(
       child: Padding(
@@ -234,8 +280,12 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final displayedProducts = _sortedProducts;
     return Scaffold(
-      appBar: AppBar(title: Text('Results for "${widget.query}"')),
+      appBar: AppBar(
+        title: Text('Results for "${widget.query}"'),
+        actions: [_buildSortMenu()],
+      ),
       body: _isInitialLoading
           ? const Center(child: CircularProgressIndicator())
           : _initialError != null
@@ -248,7 +298,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: Text(
-                    '${_products.length} products loaded',
+                    '${displayedProducts.length} products loaded',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
@@ -256,7 +306,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                   child: GridView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.all(12),
-                    itemCount: _products.length + 1,
+                    itemCount: displayedProducts.length + 1,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -265,11 +315,11 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                           childAspectRatio: 0.62,
                         ),
                     itemBuilder: (context, index) {
-                      if (index == _products.length) {
+                      if (index == displayedProducts.length) {
                         return _buildPaginationFooter();
                       }
 
-                      final product = _products[index];
+                      final product = displayedProducts[index];
 
                       return ProductCard(
                         product: product,
