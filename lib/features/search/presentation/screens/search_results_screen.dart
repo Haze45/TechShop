@@ -12,7 +12,7 @@ class SearchResultsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final results = ref.watch(searchResultsProvider(query));
+    final results = ref.watch(semanticSearchResultsProvider(query));
 
     return Scaffold(
       appBar: AppBar(title: Text('Results for "$query"')),
@@ -32,7 +32,7 @@ class SearchResultsScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () {
-                    ref.invalidate(searchResultsProvider(query));
+                    ref.invalidate(semanticSearchResultsProvider(query));
                   },
                   child: const Text('Try Again'),
                 ),

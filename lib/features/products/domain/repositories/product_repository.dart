@@ -32,6 +32,12 @@ abstract class ProductRepository {
     String sortOption = 'newest',
   });
 
+  Future<List<ProductEntity>> searchProductsSemantic(
+    String query, {
+    int limit = 20,
+    double matchThreshold = 0.30,
+  });
+
   Future<List<ProductEntity>> getRelatedProducts({
     required int categoryId,
     required String excludeProductId,

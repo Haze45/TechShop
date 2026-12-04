@@ -124,10 +124,13 @@ final searchResultsProvider =
     });
 
 final searchSuggestionsProvider =
-FutureProvider.family<List<ProductEntity>, String>((ref, query) {
-  return ref.watch(searchProductsUseCaseProvider)(
-    query,
-    page: 0,
-    limit: 5,
-  );
-});
+    FutureProvider.family<List<ProductEntity>, String>((ref, query) {
+      return ref.watch(searchProductsUseCaseProvider)(query, page: 0, limit: 5);
+    });
+
+final semanticSearchResultsProvider =
+    FutureProvider.family<List<ProductEntity>, String>((ref, query) {
+      return ref
+          .watch(searchProductsUseCaseProvider)
+          .semanticSearch(query, limit: 20, matchThreshold: 0.30);
+    });

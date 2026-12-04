@@ -183,6 +183,67 @@ class ProductRemoteDataSource {
         .toList();
   }
 
+  Future<List<ProductModel>> searchProductsSemantic(
+    String query, {
+    int limit = 20,
+    double matchThreshold = 0.30,
+  }) async {
+    final searchQuery = query.trim();
+
+    if (searchQuery.isEmpty) {
+      return [];
+    }
+
+    final functionResponse = await supabase.functions.invoke(
+      'search-products-semantic',
+      body: {
+        'query': searchQuery,
+        'match_count': limit,
+        'match_threshold': matchThreshold,
+      },
+    );
+
+    final responseData = functionResponse.data;
+
+    if (responseData is! Map) {
+      throw Exception('Invalid semantic search response');
+    }
+
+    if (responseData['success'] != true) {
+      throw Exception(responseData['error'] ?? 'Semantic search failed');
+    }
+
+    final results = responseData['results'];
+
+    if (results is! List || results.isEmpty) {
+      return [];
+    }
+
+    final productIds = results
+        .map((item) => item['product_id'] as String)
+        .toList();
+
+    final productsResponse = await supabase
+        .from('products')
+        .select(_productSelect)
+        .inFilter('id', productIds)
+        .eq('is_active', true);
+
+    final productsById = <String, ProductModel>{};
+
+    for (final json in productsResponse) {
+      final product = ProductModel.fromJson(Map<String, dynamic>.from(json));
+
+      productsById[product.id] = product;
+    }
+
+    // Preserve semantic similarity ranking.
+    return productIds
+        .map((id) => productsById[id])
+        .whereType<ProductModel>()
+        .toList();
+  }
+
   // Fetch related products from the same category.
   Future<List<ProductModel>> getRelatedProducts({
     required int categoryId,

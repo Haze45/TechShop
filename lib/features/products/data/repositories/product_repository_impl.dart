@@ -76,6 +76,19 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   @override
+  Future<List<ProductEntity>> searchProductsSemantic(
+    String query, {
+    int limit = 20,
+    double matchThreshold = 0.30,
+  }) {
+    return remoteDataSource.searchProductsSemantic(
+      query,
+      limit: limit,
+      matchThreshold: matchThreshold,
+    );
+  }
+
+  @override
   Future<List<ProductEntity>> getRelatedProducts({
     required int categoryId,
     required String excludeProductId,

@@ -19,4 +19,16 @@ class SearchProductsUseCase {
       sortOption: sortOption,
     );
   }
+
+  Future<List<ProductEntity>> semanticSearch(
+    String query, {
+    int limit = 20,
+    double matchThreshold = 0.30,
+  }) {
+    return repository.searchProductsSemantic(
+      query,
+      limit: limit,
+      matchThreshold: matchThreshold,
+    );
+  }
 }
