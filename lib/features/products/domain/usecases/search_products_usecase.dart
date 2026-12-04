@@ -1,4 +1,5 @@
 import '../entities/product_entity.dart';
+import '../entities/semantic_search_page.dart';
 import '../repositories/product_repository.dart';
 
 class SearchProductsUseCase {
@@ -20,14 +21,16 @@ class SearchProductsUseCase {
     );
   }
 
-  Future<List<ProductEntity>> semanticSearch(
+  Future<SemanticSearchPage> semanticSearch(
     String query, {
-    int limit = 20,
+    int page = 0,
+    int pageSize = 20,
     double matchThreshold = 0.30,
   }) {
     return repository.searchProductsSemantic(
       query,
-      limit: limit,
+      page: page,
+      pageSize: pageSize,
       matchThreshold: matchThreshold,
     );
   }

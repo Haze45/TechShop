@@ -2,103 +2,286 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../products/domain/entities/product_entity.dart';
 import '../../../products/presentation/providers/product_providers.dart';
 import '../../../products/presentation/widgets/product_card.dart';
 
-class SearchResultsScreen extends ConsumerWidget {
+class SearchResultsScreen extends ConsumerStatefulWidget {
   final String query;
 
   const SearchResultsScreen({super.key, required this.query});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final results = ref.watch(semanticSearchResultsProvider(query));
+  ConsumerState<SearchResultsScreen> createState() =>
+      _SearchResultsScreenState();
+}
 
+class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
+  static const int _pageSize = 20;
+
+  final ScrollController _scrollController = ScrollController();
+
+  List<ProductEntity> _products = [];
+
+  int _currentPage = 0;
+
+  bool _isInitialLoading = true;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+
+  String? _initialError;
+  String? _loadMoreError;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _scrollController.addListener(_onScroll);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadInitialResults();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+
+    super.dispose();
+  }
+
+  Future<void> _loadInitialResults() async {
+    setState(() {
+      _isInitialLoading = true;
+      _initialError = null;
+      _products = [];
+      _currentPage = 0;
+      _hasMore = true;
+    });
+
+    try {
+      final result = await ref
+          .read(searchProductsUseCaseProvider)
+          .semanticSearch(
+            widget.query,
+            page: 0,
+            pageSize: _pageSize,
+            matchThreshold: 0.30,
+          );
+
+      if (!mounted) return;
+
+      setState(() {
+        _products = result.products;
+        _currentPage = 0;
+        _hasMore = result.hasMore;
+        _isInitialLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _initialError = error.toString();
+        _isInitialLoading = false;
+      });
+    }
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+
+    final position = _scrollController.position;
+
+    if (position.maxScrollExtent - position.pixels <= 300) {
+      _loadNextPage();
+    }
+  }
+
+  Future<void> _loadNextPage() async {
+    if (_isInitialLoading ||
+        _isLoadingMore ||
+        !_hasMore ||
+        _loadMoreError != null) {
+      return;
+    }
+
+    setState(() {
+      _isLoadingMore = true;
+      _loadMoreError = null;
+    });
+
+    final nextPage = _currentPage + 1;
+
+    try {
+      final result = await ref
+          .read(searchProductsUseCaseProvider)
+          .semanticSearch(
+            widget.query,
+            page: nextPage,
+            pageSize: _pageSize,
+            matchThreshold: 0.30,
+          );
+
+      if (!mounted) return;
+
+      setState(() {
+        // Avoid duplicate products if a page overlaps a previous page.
+        final existingIds = _products.map((product) => product.id).toSet();
+
+        final newProducts = result.products
+            .where((product) => !existingIds.contains(product.id))
+            .toList();
+
+        _products = [..._products, ...newProducts];
+        _currentPage = nextPage;
+        _hasMore = result.hasMore;
+        _isLoadingMore = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadMoreError = error.toString();
+        _isLoadingMore = false;
+      });
+    }
+  }
+
+  Widget _buildInitialError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 48),
+            const SizedBox(height: 12),
+            const Text('Unable to load search results'),
+            const SizedBox(height: 8),
+            Text(
+              _initialError ?? 'Something went wrong',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _loadInitialResults,
+              child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyResults() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.search_off, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text(
+              'No results found for "${widget.query}"',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            const Text('Try another product name or brand.'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaginationFooter() {
+    if (_isLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_loadMoreError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Center(
+          child: Column(
+            children: [
+              const Text('Unable to load more products'),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _loadNextPage,
+                child: const Text('Try Again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (!_hasMore && _products.isNotEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Center(child: Text('You have reached the end')),
+      );
+    }
+
+    return const SizedBox(height: 16);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Results for "$query"')),
-      body: results.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      appBar: AppBar(title: Text('Results for "${widget.query}"')),
+      body: _isInitialLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _initialError != null
+          ? _buildInitialError()
+          : _products.isEmpty
+          ? _buildEmptyResults()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.error_outline, size: 48),
-                const SizedBox(height: 12),
-                const Text('Unable to load search results'),
-                const SizedBox(height: 8),
-                Text(error.toString(), textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () {
-                    ref.invalidate(semanticSearchResultsProvider(query));
-                  },
-                  child: const Text('Try Again'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    '${_products.length} products loaded',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                Expanded(
+                  child: GridView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _products.length + 1,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.62,
+                        ),
+                    itemBuilder: (context, index) {
+                      if (index == _products.length) {
+                        return _buildPaginationFooter();
+                      }
+
+                      final product = _products[index];
+
+                      return ProductCard(
+                        product: product,
+                        onTap: () {
+                          context.push('/product/${product.id}');
+                        },
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
-          ),
-        ),
-        data: (products) {
-          if (products.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.search_off, size: 64, color: Colors.grey),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No results found for "$query"',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('Try another product name or brand.'),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text(
-                  '${products.length} products found',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: products.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.62,
-                  ),
-                  itemBuilder: (context, index) {
-                    final product = products[index];
-
-                    return ProductCard(
-                      product: product,
-                      onTap: () {
-                        context.push('/product/${product.id}');
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 }

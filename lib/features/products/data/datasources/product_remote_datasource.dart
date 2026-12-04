@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/entities/semantic_search_page.dart';
 import '../models/product_model.dart';
 
 class ProductRemoteDataSource {
@@ -183,22 +184,30 @@ class ProductRemoteDataSource {
         .toList();
   }
 
-  Future<List<ProductModel>> searchProductsSemantic(
+  Future<SemanticSearchPage> searchProductsSemantic(
     String query, {
-    int limit = 20,
+    int page = 0,
+    int pageSize = 20,
     double matchThreshold = 0.30,
   }) async {
     final searchQuery = query.trim();
 
     if (searchQuery.isEmpty) {
-      return [];
+      return SemanticSearchPage(
+        products: [],
+        page: page,
+        pageSize: pageSize,
+        hasMore: false,
+        searchType: 'hybrid',
+      );
     }
 
     final functionResponse = await supabase.functions.invoke(
       'search-products-semantic',
       body: {
         'query': searchQuery,
-        'match_count': limit,
+        'page': page,
+        'page_size': pageSize,
         'match_threshold': matchThreshold,
       },
     );
@@ -206,22 +215,32 @@ class ProductRemoteDataSource {
     final responseData = functionResponse.data;
 
     if (responseData is! Map) {
-      throw Exception('Invalid semantic search response');
+      throw Exception('Invalid hybrid search response');
     }
 
     if (responseData['success'] != true) {
-      throw Exception(responseData['error'] ?? 'Semantic search failed');
+      throw Exception(responseData['error'] ?? 'Hybrid search failed');
     }
 
     final results = responseData['results'];
 
-    if (results is! List || results.isEmpty) {
-      return [];
+    if (results is! List) {
+      throw Exception('Invalid search results');
     }
 
     final productIds = results
         .map((item) => item['product_id'] as String)
         .toList();
+
+    if (productIds.isEmpty) {
+      return SemanticSearchPage(
+        products: [],
+        page: page,
+        pageSize: pageSize,
+        hasMore: responseData['has_more'] == true,
+        searchType: responseData['search_type']?.toString() ?? 'hybrid',
+      );
+    }
 
     final productsResponse = await supabase
         .from('products')
@@ -237,11 +256,19 @@ class ProductRemoteDataSource {
       productsById[product.id] = product;
     }
 
-    // Preserve semantic similarity ranking.
-    return productIds
+    // Preserve the ranking returned by the Edge Function.
+    final products = productIds
         .map((id) => productsById[id])
         .whereType<ProductModel>()
         .toList();
+
+    return SemanticSearchPage(
+      products: products,
+      page: (responseData['page'] as num?)?.toInt() ?? page,
+      pageSize: (responseData['page_size'] as num?)?.toInt() ?? pageSize,
+      hasMore: responseData['has_more'] == true,
+      searchType: responseData['search_type']?.toString() ?? 'hybrid',
+    );
   }
 
   // Fetch related products from the same category.

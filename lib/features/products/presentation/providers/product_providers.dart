@@ -4,6 +4,7 @@ import '../../../../core/providers/supabase_provider.dart';
 import '../../data/datasources/product_remote_datasource.dart';
 import '../../data/repositories/product_repository_impl.dart';
 import '../../domain/entities/product_entity.dart';
+import '../../domain/entities/semantic_search_page.dart';
 import '../../domain/repositories/product_repository.dart';
 import '../../domain/usecases/get_products_usecase.dart';
 import '../../domain/usecases/get_featured_products_usecase.dart';
@@ -129,8 +130,8 @@ final searchSuggestionsProvider =
     });
 
 final semanticSearchResultsProvider =
-    FutureProvider.family<List<ProductEntity>, String>((ref, query) {
+    FutureProvider.family<SemanticSearchPage, String>((ref, query) {
       return ref
           .watch(searchProductsUseCaseProvider)
-          .semanticSearch(query, limit: 20, matchThreshold: 0.30);
+          .semanticSearch(query, page: 0, pageSize: 20, matchThreshold: 0.30);
     });
