@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../providers/search_providers.dart';
 import '../../../products/domain/entities/product_entity.dart';
-import '../../../products/presentation/providers/product_providers.dart';
 import '../../../products/presentation/widgets/product_card.dart';
 
 class SearchResultsScreen extends ConsumerStatefulWidget {

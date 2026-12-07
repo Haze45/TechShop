@@ -10,7 +10,6 @@ class ProductState {
 
   final int? selectedCategoryId;
   final int? selectedBrandId;
-  final String searchQuery;
 
   final int currentPage;
   final bool hasMore;
@@ -25,7 +24,6 @@ class ProductState {
     this.brands = const [],
     this.selectedCategoryId,
     this.selectedBrandId,
-    this.searchQuery = '',
     this.currentPage = 0,
     this.hasMore = true,
     this.isLoadingMore = false,
@@ -39,7 +37,6 @@ class ProductState {
     List<Map<String, dynamic>>? brands,
     int? selectedCategoryId,
     int? selectedBrandId,
-    String? searchQuery,
     int? currentPage,
     bool? hasMore,
     bool? isLoadingMore,
@@ -58,7 +55,6 @@ class ProductState {
       selectedBrandId: clearBrand
           ? null
           : selectedBrandId ?? this.selectedBrandId,
-      searchQuery: searchQuery ?? this.searchQuery,
       currentPage: currentPage ?? this.currentPage,
       hasMore: hasMore ?? this.hasMore,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,

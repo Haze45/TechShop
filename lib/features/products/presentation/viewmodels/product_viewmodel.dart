@@ -9,7 +9,6 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
 
   @override
   Future<ProductState> build() async {
-    // Load initial product data.
     final products = await ref.read(getProductsUseCaseProvider)(
       page: 0,
       limit: pageSize,
@@ -20,7 +19,6 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     );
 
     final categories = await ref.read(getCategoriesUseCaseProvider)();
-
     final brands = await ref.read(getBrandsUseCaseProvider)();
 
     return ProductState(
@@ -33,28 +31,15 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     );
   }
 
-  // Get the current ProductState.
   ProductState get _currentState {
     return state.value ?? const ProductState();
   }
 
-  // Load products according to the active filter.
   Future<List<ProductEntity>> _fetchProducts({
     required int page,
     required ProductState current,
   }) {
-    final query = current.searchQuery.trim();
-
     final sortOption = current.sortOption.name;
-
-    if (query.isNotEmpty) {
-      return ref.read(searchProductsUseCaseProvider)(
-        query,
-        page: page,
-        limit: pageSize,
-        sortOption: sortOption,
-      );
-    }
 
     if (current.selectedCategoryId != null) {
       return ref.read(getProductsByCategoryUseCaseProvider)(
@@ -81,7 +66,6 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     );
   }
 
-  // Refresh products.
   Future<void> loadProducts() async {
     final current = _currentState;
 
@@ -102,12 +86,10 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     }
   }
 
-  // Filter products by category.
   Future<void> filterByCategory(int categoryId) async {
     final current = _currentState.copyWith(
       selectedCategoryId: categoryId,
       clearBrand: true,
-      searchQuery: '',
     );
 
     state = const AsyncLoading();
@@ -127,13 +109,11 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     }
   }
 
-  // Filter products by brand.
   Future<void> filterByBrand(int? brandId) async {
     final current = _currentState.copyWith(
       selectedBrandId: brandId,
       clearBrand: brandId == null,
       clearCategory: true,
-      searchQuery: '',
     );
 
     state = const AsyncLoading();
@@ -153,41 +133,10 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     }
   }
 
-  // Search products.
-  Future<void> searchProducts(String query) async {
-    final current = _currentState.copyWith(
-      searchQuery: query,
-      clearCategory: true,
-      clearBrand: true,
-    );
-
-    state = const AsyncLoading();
-
-    try {
-      final products = await _fetchProducts(
-        page: 0,
-        current: current,
-      );
-
-      state = AsyncData(
-        current.copyWith(
-          products: products,
-          currentPage: 0,
-          hasMore: products.length == pageSize,
-          isLoadingMore: false,
-        ),
-      );
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
-    }
-  }
-
-  // Remove all active filters.
   Future<void> clearFilters() async {
     final current = _currentState.copyWith(
       clearCategory: true,
       clearBrand: true,
-      searchQuery: '',
     );
 
     state = const AsyncLoading();
@@ -210,7 +159,6 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     }
   }
 
-  // Load the next page of products.
   Future<void> loadMoreProducts() async {
     final current = _currentState;
 
@@ -239,7 +187,6 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     } catch (error, stackTrace) {
       state = AsyncData(current.copyWith(isLoadingMore: false));
 
-      // Keep the existing product list and expose the error to the caller.
       Error.throwWithStackTrace(error, stackTrace);
     }
   }
@@ -264,7 +211,6 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     }
   }
 
-  // Get a single product's details.
   Future<ProductEntity?> getProductDetails(String productId) {
     return ref.read(getProductDetailsUseCaseProvider)(productId);
   }

@@ -1,9 +1,9 @@
-import '../entities/product_entity.dart';
+import '../../../products/domain/entities/product_entity.dart';
 import '../entities/semantic_search_page.dart';
-import '../repositories/product_repository.dart';
+import '../repositories/search_repository.dart';
 
 class SearchProductsUseCase {
-  final ProductRepository repository;
+  final SearchRepository repository;
 
   SearchProductsUseCase(this.repository);
 

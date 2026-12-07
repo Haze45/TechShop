@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -200,8 +198,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
           SliverToBoxAdapter(child: _buildSortDropdown(productState)),
 
           // Featured products
-          if (productState.searchQuery.isEmpty &&
-              productState.selectedCategoryId == null &&
+          if (productState.selectedCategoryId == null &&
               productState.selectedBrandId == null &&
               productState.featuredProducts.isNotEmpty)
             SliverToBoxAdapter(
@@ -212,8 +209,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             ),
 
           // Recently Added Products
-          if (productState.searchQuery.isEmpty &&
-              productState.selectedCategoryId == null &&
+          if (productState.selectedCategoryId == null &&
               productState.selectedBrandId == null &&
               productState.products.isNotEmpty)
             SliverToBoxAdapter(
@@ -225,14 +221,12 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             ),
 
           // Recently Viewed Products
-          if (productState.searchQuery.isEmpty &&
-              productState.selectedCategoryId == null &&
+          if (productState.selectedCategoryId == null &&
               productState.selectedBrandId == null)
             const SliverToBoxAdapter(child: RecentlyViewedSection()),
 
           // Personalized Recommendations
-          if (productState.searchQuery.isEmpty &&
-              productState.selectedCategoryId == null &&
+          if (productState.selectedCategoryId == null &&
               productState.selectedBrandId == null)
             const SliverToBoxAdapter(
               child: PersonalizedRecommendationsSection(),
@@ -255,31 +249,26 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        productState.searchQuery.isNotEmpty
-                            ? Icons.search_off
-                            : Icons.inventory_2_outlined,
+                      const Icon(
+                        Icons.inventory_2_outlined,
                         size: 60,
                         color: Colors.grey,
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        productState.searchQuery.isNotEmpty
-                            ? 'No products found'
-                            : 'No products available',
-                        style: const TextStyle(
+                      const Text(
+                        'No products available',
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        productState.searchQuery.isNotEmpty
-                            ? 'Try another product name, brand or SKU.'
-                            : 'There are currently no products to display.',
+                      const Text(
+                        'There are currently no products to display.',
                         textAlign: TextAlign.center,
                       ),
-                      if (productState.searchQuery.isNotEmpty) ...[
+                      if (productState.selectedCategoryId != null ||
+                          productState.selectedBrandId != null) ...[
                         const SizedBox(height: 16),
                         FilledButton(
                           onPressed: () {
@@ -404,10 +393,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   Widget _buildProductSectionHeader(ProductState state) {
     String title;
 
-    if (state.searchQuery.isNotEmpty) {
-      title = 'Search Results';
-    } else if (state.selectedCategoryId != null ||
-        state.selectedBrandId != null) {
+    if (state.selectedCategoryId != null || state.selectedBrandId != null) {
       title = 'Filtered Products';
     } else {
       title = 'All Products';

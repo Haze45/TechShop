@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
-import '../../../products/presentation/providers/product_providers.dart';
-import '../../../products/presentation/providers/recent_search_provider.dart';
+import '../providers/search_providers.dart';
+import '../providers/recent_search_provider.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});

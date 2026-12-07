@@ -1,4 +1,4 @@
-import 'product_entity.dart';
+import '../../../products/domain/entities/product_entity.dart';
 
 class SemanticSearchPage {
   final List<ProductEntity> products;

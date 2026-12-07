@@ -1,5 +1,4 @@
 import '../../domain/entities/product_entity.dart';
-import '../../domain/entities/semantic_search_page.dart';
 import '../../domain/repositories/product_repository.dart';
 import '../datasources/product_remote_datasource.dart';
 
@@ -58,40 +57,6 @@ class ProductRepositoryImpl implements ProductRepository {
       page: page,
       limit: limit,
       sortOption: sortOption,
-    );
-  }
-
-  @override
-  Future<List<ProductEntity>> searchProducts(
-    String query, {
-    int page = 0,
-    int limit = 10,
-    String sortOption = 'newest',
-  }) {
-    return remoteDataSource.searchProducts(
-      query,
-      page: page,
-      limit: limit,
-      sortOption: sortOption,
-    );
-  }
-
-  @override
-  Future<SemanticSearchPage> searchProductsSemantic(
-    String query, {
-    int page = 0,
-    int pageSize = 20,
-    double matchThreshold = 0.30,
-    int? categoryId,
-    int? brandId,
-  }) {
-    return remoteDataSource.searchProductsSemantic(
-      query,
-      page: page,
-      pageSize: pageSize,
-      matchThreshold: matchThreshold,
-      categoryId: categoryId,
-      brandId: brandId,
     );
   }
 

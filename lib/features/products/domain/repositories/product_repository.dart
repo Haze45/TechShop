@@ -1,5 +1,4 @@
 import '../entities/product_entity.dart';
-import '../entities/semantic_search_page.dart';
 
 abstract class ProductRepository {
   Future<List<ProductEntity>> getProducts({
@@ -24,22 +23,6 @@ abstract class ProductRepository {
     int page = 0,
     int limit = 10,
     String sortOption = 'newest',
-  });
-
-  Future<List<ProductEntity>> searchProducts(
-    String query, {
-    int page = 0,
-    int limit = 10,
-    String sortOption = 'newest',
-  });
-
-  Future<SemanticSearchPage> searchProductsSemantic(
-    String query, {
-    int page = 0,
-    int pageSize = 20,
-    double matchThreshold = 0.30,
-    int? categoryId,
-    int? brandId,
   });
 
   Future<List<ProductEntity>> getRelatedProducts({

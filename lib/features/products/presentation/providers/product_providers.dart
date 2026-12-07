@@ -4,7 +4,6 @@ import '../../../../core/providers/supabase_provider.dart';
 import '../../data/datasources/product_remote_datasource.dart';
 import '../../data/repositories/product_repository_impl.dart';
 import '../../domain/entities/product_entity.dart';
-import '../../domain/entities/semantic_search_page.dart';
 import '../../domain/repositories/product_repository.dart';
 import '../../domain/usecases/get_products_usecase.dart';
 import '../../domain/usecases/get_featured_products_usecase.dart';
@@ -12,7 +11,6 @@ import '../../domain/usecases/get_product_details_usecase.dart';
 import '../../domain/usecases/get_products_by_category_usecase.dart';
 import '../../domain/usecases/get_products_by_brand_usecase.dart';
 import '../../domain/usecases/get_related_products_usecase.dart';
-import '../../domain/usecases/search_products_usecase.dart';
 import '../../domain/usecases/get_categories_usecase.dart';
 import '../../domain/usecases/get_brands_usecase.dart';
 import '../viewmodels/product_state.dart';
@@ -77,9 +75,6 @@ final getProductsByBrandUseCaseProvider = Provider<GetProductsByBrandUseCase>((
   return GetProductsByBrandUseCase(ref.watch(productRepositoryProvider));
 });
 
-final searchProductsUseCaseProvider = Provider<SearchProductsUseCase>((ref) {
-  return SearchProductsUseCase(ref.watch(productRepositoryProvider));
-});
 
 final getCategoriesUseCaseProvider = Provider<GetCategoriesUseCase>((ref) {
   return GetCategoriesUseCase(ref.watch(productRepositoryProvider));
@@ -114,35 +109,3 @@ final relatedProductsProvider =
         limit: 10,
       );
     });
-
-final searchResultsProvider =
-    FutureProvider.family<List<ProductEntity>, String>((ref, query) {
-      return ref.watch(searchProductsUseCaseProvider)(
-        query,
-        page: 0,
-        limit: 20,
-      );
-    });
-
-final searchSuggestionsProvider =
-    FutureProvider.family<List<ProductEntity>, String>((ref, query) {
-      return ref.watch(searchProductsUseCaseProvider)(query, page: 0, limit: 5);
-    });
-
-final semanticSearchResultsProvider =
-    FutureProvider.family<SemanticSearchPage, String>((ref, query) {
-      return ref
-          .watch(searchProductsUseCaseProvider)
-          .semanticSearch(query, page: 0, pageSize: 20, matchThreshold: 0.30);
-    });
-
-final searchFilterCategoriesProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) {
-      return ref.watch(getCategoriesUseCaseProvider)();
-    });
-
-final searchFilterBrandsProvider = FutureProvider<List<Map<String, dynamic>>>((
-  ref,
-) {
-  return ref.watch(getBrandsUseCaseProvider)();
-});
