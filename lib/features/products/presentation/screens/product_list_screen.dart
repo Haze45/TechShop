@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -70,14 +72,6 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
     final wishlistItemCount = wishlistProductIds?.length ?? 0;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'TechShop',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [ComparisonButton()],
-      ),
-
       bottomNavigationBar: _buildFloatingNavigationBar(
         cartItemCount: cartItemCount,
         wishlistItemCount: wishlistItemCount,
@@ -229,239 +223,235 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
     ProductState productState,
     Set<String>? wishlistProductIds,
   ) {
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          // Search bar
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => context.push('/search'),
-                child: IgnorePointer(
-                  child: TextField(
-                    readOnly: true,
-                    decoration: InputDecoration(
-                      hintText: 'Search smartphones and laptops',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: const Icon(Icons.mic_none),
-                      filled: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              slivers: [
+                // Search is the first sliver: no separate app bar above it.
+                // It stays pinned while the home content scrolls underneath.
+                SliverPersistentHeader(
+                  pinned: true,
+                  floating: true,
+                  delegate: _PinnedSearchBarDelegate(
+                    onTap: () => context.push('/search'),
+                    topInset: MediaQuery.viewPaddingOf(context).top,
+                  ),
+                ),
+
+                // Promotional Banner Carousel
+                const SliverToBoxAdapter(child: PromotionalBannerCarousel()),
+
+                // Categories
+                SliverToBoxAdapter(child: _buildCategories(productState)),
+
+                // Brand Filters
+                SliverToBoxAdapter(child: _buildBrandFilters(productState)),
+
+                // Product Sorting
+                SliverToBoxAdapter(child: _buildSortDropdown(productState)),
+
+                // Featured products
+                if (productState.selectedCategoryId == null &&
+                    productState.selectedBrandId == null &&
+                    productState.featuredProducts.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _buildFeaturedProducts(
+                      productState.featuredProducts,
+                      wishlistProductIds,
+                    ),
+                  ),
+
+                // Recently Added Products
+                if (productState.selectedCategoryId == null &&
+                    productState.selectedBrandId == null &&
+                    productState.products.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _buildRecentlyAddedProducts(
+                      productState.products,
+                      wishlistProductIds,
+                      productState.featuredProducts,
+                    ),
+                  ),
+
+                // Recently Viewed Products
+                if (productState.selectedCategoryId == null &&
+                    productState.selectedBrandId == null)
+                  const SliverToBoxAdapter(child: RecentlyViewedSection()),
+
+                // Personalized Recommendations
+                if (productState.selectedCategoryId == null &&
+                    productState.selectedBrandId == null)
+                  const SliverToBoxAdapter(
+                    child: PersonalizedRecommendationsSection(),
+                  ),
+
+                // Product section heading
+                SliverToBoxAdapter(
+                  key: _allProductsKey,
+                  child: _buildProductSectionHeader(productState),
+                ),
+
+                // Product grid
+                if (productState.products.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.inventory_2_outlined,
+                              size: 60,
+                              color: Colors.grey,
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'No products available',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'There are currently no products to display.',
+                              textAlign: TextAlign.center,
+                            ),
+                            if (productState.selectedCategoryId != null ||
+                                productState.selectedBrandId != null) ...[
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                onPressed: () {
+                                  ref
+                                      .read(productViewModelProvider.notifier)
+                                      .clearFilters();
+                                },
+                                child: const Text('Clear Filters'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    sliver: SliverGrid(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final product = productState.products[index];
+
+                          return ProductCard(
+                            product: product,
+
+                            isWishlisted:
+                                wishlistProductIds?.contains(product.id) ??
+                                false,
+
+                            onTap: () {
+                              context.push('/product/${product.id}');
+                            },
+
+                            onWishlistTap: () async {
+                              try {
+                                final isAlreadyWishlisted =
+                                    ref
+                                        .read(wishlistViewModelProvider)
+                                        .value
+                                        ?.containsProduct(product.id) ??
+                                    false;
+
+                                if (isAlreadyWishlisted) {
+                                  await ref
+                                      .read(wishlistViewModelProvider.notifier)
+                                      .removeFromWishlist(product.id);
+                                } else {
+                                  await ref
+                                      .read(wishlistViewModelProvider.notifier)
+                                      .addToWishlist(product.id);
+                                }
+
+                                if (!context.mounted) return;
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isAlreadyWishlisted
+                                          ? 'Removed from wishlist'
+                                          : 'Added to wishlist',
+                                    ),
+                                  ),
+                                );
+                              } catch (error) {
+                                if (!context.mounted) return;
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Please log in to manage your wishlist.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          );
+                        },
+                        childCount: productState.products.length,
+                        addAutomaticKeepAlives: false,
+                      ),
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 220,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 0.58,
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
 
-          // Promotional Banner Carousel
-          const SliverToBoxAdapter(child: PromotionalBannerCarousel()),
-
-          // Categories
-          SliverToBoxAdapter(child: _buildCategories(productState)),
-
-          // Brand Filters
-          SliverToBoxAdapter(child: _buildBrandFilters(productState)),
-
-          // Product Sorting
-          SliverToBoxAdapter(child: _buildSortDropdown(productState)),
-
-          // Featured products
-          if (productState.selectedCategoryId == null &&
-              productState.selectedBrandId == null &&
-              productState.featuredProducts.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _buildFeaturedProducts(
-                productState.featuredProducts,
-                wishlistProductIds,
-              ),
-            ),
-
-          // Recently Added Products
-          if (productState.selectedCategoryId == null &&
-              productState.selectedBrandId == null &&
-              productState.products.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _buildRecentlyAddedProducts(
-                productState.products,
-                wishlistProductIds,
-                productState.featuredProducts,
-              ),
-            ),
-
-          // Recently Viewed Products
-          if (productState.selectedCategoryId == null &&
-              productState.selectedBrandId == null)
-            const SliverToBoxAdapter(child: RecentlyViewedSection()),
-
-          // Personalized Recommendations
-          if (productState.selectedCategoryId == null &&
-              productState.selectedBrandId == null)
-            const SliverToBoxAdapter(
-              child: PersonalizedRecommendationsSection(),
-            ),
-
-          // Product section heading
-          SliverToBoxAdapter(
-            key: _allProductsKey,
-            child: _buildProductSectionHeader(productState),
-          ),
-
-          // Product grid
-          if (productState.products.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.inventory_2_outlined,
-                        size: 60,
-                        color: Colors.grey,
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'No products available',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+                // Pagination
+                if (productState.hasMore)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: ElevatedButton(
+                          onPressed: productState.isLoadingMore
+                              ? null
+                              : () {
+                                  ref
+                                      .read(productViewModelProvider.notifier)
+                                      .loadMoreProducts();
+                                },
+                          child: productState.isLoadingMore
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Load More'),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'There are currently no products to display.',
-                        textAlign: TextAlign.center,
-                      ),
-                      if (productState.selectedCategoryId != null ||
-                          productState.selectedBrandId != null) ...[
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: () {
-                            ref
-                                .read(productViewModelProvider.notifier)
-                                .clearFilters();
-                          },
-                          child: const Text('Clear Filters'),
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
-                ),
-              ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              sliver: SliverGrid(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final product = productState.products[index];
 
-                    return ProductCard(
-                      product: product,
-
-                      isWishlisted:
-                          wishlistProductIds?.contains(product.id) ?? false,
-
-                      onTap: () {
-                        context.push('/product/${product.id}');
-                      },
-
-                      onWishlistTap: () async {
-                        try {
-                          final isAlreadyWishlisted =
-                              ref
-                                  .read(wishlistViewModelProvider)
-                                  .value
-                                  ?.containsProduct(product.id) ??
-                              false;
-
-                          if (isAlreadyWishlisted) {
-                            await ref
-                                .read(wishlistViewModelProvider.notifier)
-                                .removeFromWishlist(product.id);
-                          } else {
-                            await ref
-                                .read(wishlistViewModelProvider.notifier)
-                                .addToWishlist(product.id);
-                          }
-
-                          if (!context.mounted) return;
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                isAlreadyWishlisted
-                                    ? 'Removed from wishlist'
-                                    : 'Added to wishlist',
-                              ),
-                            ),
-                          );
-                        } catch (error) {
-                          if (!context.mounted) return;
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Please log in to manage your wishlist.',
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                    );
-                  },
-                  childCount: productState.products.length,
-                  addAutomaticKeepAlives: false,
-                ),
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 220,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.58,
-                ),
-              ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ],
             ),
-
-          // Pagination
-          if (productState.hasMore)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Center(
-                  child: ElevatedButton(
-                    onPressed: productState.isLoadingMore
-                        ? null
-                        : () {
-                            ref
-                                .read(productViewModelProvider.notifier)
-                                .loadMoreProducts();
-                          },
-                    child: productState.isLoadingMore
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Load More'),
-                  ),
-                ),
-              ),
-            ),
-
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1000,5 +990,143 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         ],
       ),
     );
+  }
+}
+
+/// Keeps the Home search bar fixed at the top while the page scrolls.
+
+class _PinnedSearchBarDelegate extends SliverPersistentHeaderDelegate {
+  _PinnedSearchBarDelegate({required this.onTap, required this.topInset});
+
+  final VoidCallback onTap;
+  final double topInset;
+
+  static const double toolbarHeight = 56;
+  static const double searchAreaHeight = 72;
+
+  @override
+  double get minExtent => topInset + searchAreaHeight;
+
+  @override
+  double get maxExtent => topInset + toolbarHeight + searchAreaHeight;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    final progress = Curves.easeInOutCubic.transform(
+      (shrinkOffset / toolbarHeight).clamp(0.0, 1.0),
+    );
+
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          color: colorScheme.surface.withValues(alpha: 0.40),
+          child: Stack(
+            children: [
+              // TechShop and Compare row.
+              Positioned(
+                top: topInset,
+                left: 0,
+                right: 0,
+                height: toolbarHeight,
+                child: IgnorePointer(
+                  ignoring: progress > 0.95,
+                  child: Opacity(
+                    opacity: 1.0 - progress,
+                    child: Transform.translate(
+                      offset: Offset(0, -toolbarHeight * progress),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Text(
+                              'TechShop',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const Spacer(),
+                            ComparisonButton(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Search bar remains pinned.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: searchAreaHeight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(30),
+                    child: Material(
+                      color: colorScheme.surface.withValues(alpha: 0.94),
+                      child: InkWell(
+                        onTap: onTap,
+                        borderRadius: BorderRadius.circular(30),
+                        child: Container(
+                          height: 56,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.65,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.search,
+                                size: 25,
+                                color: colorScheme.onSurface,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Search smartphones and laptops',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.mic_none_rounded,
+                                size: 23,
+                                color: colorScheme.onSurface,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedSearchBarDelegate oldDelegate) {
+    return oldDelegate.onTap != onTap || oldDelegate.topInset != topInset;
   }
 }
