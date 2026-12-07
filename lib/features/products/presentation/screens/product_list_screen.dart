@@ -75,40 +75,12 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
           'TechShop',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        actions: [
-          IconButton(
-            onPressed: () {
-              context.push('/profile');
-            },
-            icon: const Icon(Icons.person_outline),
-          ),
-          IconButton(
-            onPressed: () {
-              context.push('/cart');
-            },
-            icon: Badge(
-              isLabelVisible: cartItemCount > 0,
-              label: Text('$cartItemCount'),
-              child: const Icon(Icons.shopping_cart_outlined),
-            ),
-            tooltip: 'My Cart',
-          ),
-          IconButton(
-            onPressed: () => context.push('/wishlist'),
-            tooltip: 'My Wishlist',
-            icon: Badge(
-              isLabelVisible: wishlistItemCount > 0,
-              label: Text('$wishlistItemCount'),
-              child: const Icon(Icons.favorite_border),
-            ),
-          ),
-          IconButton(
-            tooltip: 'My Orders',
-            onPressed: () => context.push('/orders'),
-            icon: const Icon(Icons.receipt_long_outlined),
-          ),
-          ComparisonButton(),
-        ],
+        actions: [ComparisonButton()],
+      ),
+
+      bottomNavigationBar: _buildFloatingNavigationBar(
+        cartItemCount: cartItemCount,
+        wishlistItemCount: wishlistItemCount,
       ),
 
       body: productAsync.when(
@@ -146,6 +118,109 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         data: (productState) {
           return _buildProductContent(productState, wishlistProductIds);
         },
+      ),
+    );
+  }
+
+  Widget _buildFloatingNavigationBar({
+    required int cartItemCount,
+    required int wishlistItemCount,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Material(
+          color: colorScheme.surface,
+          elevation: 8,
+          shadowColor: Colors.black.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(28),
+          child: Container(
+            height: 68,
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+            ),
+            child: Row(
+              children: [
+                _buildNavigationItem(
+                  icon: Icons.home_rounded,
+                  label: 'Home',
+                  selected: true,
+                  onTap: () {},
+                ),
+                _buildNavigationItem(
+                  icon: Icons.person_outline_rounded,
+                  label: 'Profile',
+                  onTap: () => context.push('/profile'),
+                ),
+                _buildNavigationItem(
+                  icon: Icons.shopping_cart_outlined,
+                  label: 'Cart',
+                  badgeCount: cartItemCount,
+                  onTap: () => context.push('/cart'),
+                ),
+                _buildNavigationItem(
+                  icon: Icons.favorite_border_rounded,
+                  label: 'Favourite',
+                  badgeCount: wishlistItemCount,
+                  onTap: () => context.push('/wishlist'),
+                ),
+                _buildNavigationItem(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Orders',
+                  onTap: () => context.push('/orders'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavigationItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool selected = false,
+    int badgeCount = 0,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final itemColor = selected
+        ? colorScheme.primary
+        : colorScheme.onSurfaceVariant;
+
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Badge(
+              isLabelVisible: badgeCount > 0,
+              label: Text(badgeCount > 99 ? '99+' : '$badgeCount'),
+              child: Icon(icon, size: 22, color: itemColor),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: itemColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
