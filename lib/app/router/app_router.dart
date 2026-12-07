@@ -20,12 +20,12 @@ import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/update_password_screen.dart';
 import '../../features/cart/presentation/screens/cart_screen.dart';
 import '../../features/comparison/presentation/screens/comparison_screen.dart';
+import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/orders/presentation/screens/checkout_screen.dart';
 import '../../features/orders/presentation/screens/order_details_screen.dart';
 import '../../features/orders/presentation/screens/order_history_screen.dart';
 import '../../features/products/domain/entities/product_entity.dart';
 import '../../features/products/presentation/screens/product_details_screen.dart';
-import '../../features/products/presentation/screens/product_list_screen.dart';
 import '../../features/recently_viewed/presentation/screens/recently_viewed_screen.dart';
 import '../../features/search/presentation/screens/search_results_screen.dart';
 import '../../features/search/presentation/screens/search_screen.dart';
@@ -110,7 +110,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/home',
-        builder: (context, state) => const ProductListScreen(),
+        builder: (context, state) => const HomeScreen(),
       ),
       GoRoute(
         path: '/search',
