@@ -47,7 +47,18 @@ class AdminDashboardScreen extends ConsumerWidget {
         ],
       ),
       body: statsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Padding(
+          padding: EdgeInsets.all(16),
+          child: Column(
+            children: [
+              AdminLoadingCard(height: 120),
+              SizedBox(height: 16),
+              AdminLoadingCard(height: 180),
+              SizedBox(height: 16),
+              AdminLoadingCard(height: 180),
+            ],
+          ),
+        ),
         error: (error, stackTrace) => Center(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -371,7 +382,6 @@ class AdminDashboardScreen extends ConsumerWidget {
                         },
                       ),
                     ),
-
                   ],
                 ),
               );

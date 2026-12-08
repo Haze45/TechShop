@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_horizontal_products.dart';
 import '../../../wishlist/presentation/viewmodels/wishlist_state.dart';
 import '../../../wishlist/presentation/viewmodels/wishlist_viewmodel.dart';
 import '../providers/recommendation_providers.dart';
@@ -18,9 +19,12 @@ class PersonalizedRecommendationsSection extends ConsumerWidget {
     final WishlistState? wishlistState = wishlistAsync.value;
 
     return recommendationsAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonHorizontalProducts(
+        title: 'Recommended Products',
+        subtitle: 'Discover products you might like',
+        itemCount: 3,
+        height: 285,
+        itemWidth: 180,
       ),
       error: (error, stackTrace) {
         debugPrint('Recommendation loading failed: $error');

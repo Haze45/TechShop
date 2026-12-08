@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_list.dart';
 import '../../domain/entities/cart_item_entity.dart';
 import '../viewmodels/cart_state.dart';
 import '../viewmodels/cart_viewmodel.dart';
@@ -36,7 +38,7 @@ class CartScreen extends ConsumerWidget {
         ],
       ),
       body: cartAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const _CartLoadingState(),
         error: (error, stackTrace) => Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -140,8 +142,13 @@ class CartScreen extends ConsumerWidget {
                     ? CachedNetworkImage(
                         imageUrl: primaryImage,
                         fit: BoxFit.contain,
-                        placeholder: (context, url) => const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                        placeholder: (context, url) => const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: SkeletonBox(
+                            width: double.infinity,
+                            height: double.infinity,
+                            borderRadius: BorderRadius.all(Radius.circular(10)),
+                          ),
                         ),
                         errorWidget: (context, url, error) => const Icon(
                           Icons.image_not_supported_outlined,
@@ -397,6 +404,44 @@ class CartScreen extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _CartLoadingState extends StatelessWidget {
+  const _CartLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Expanded(child: SkeletonList(itemCount: 4)),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            border: Border(
+              top: BorderSide(color: Theme.of(context).dividerColor),
+            ),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: 130, height: 16),
+              SizedBox(height: 12),
+              SkeletonBox(width: double.infinity, height: 14),
+              SizedBox(height: 10),
+              SkeletonBox(width: double.infinity, height: 14),
+              SizedBox(height: 18),
+              SkeletonBox(
+                width: double.infinity,
+                height: 48,
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

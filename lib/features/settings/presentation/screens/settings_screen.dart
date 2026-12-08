@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/theme_provider.dart';
+import '../../../../core/widgets/skeleton_box.dart';
 import '../providers/notification_preferences_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -81,14 +82,13 @@ class SettingsScreen extends ConsumerWidget {
           Card(
             child: notificationPreferencesAsync.when(
               loading: () => const ListTile(
-                leading: Icon(Icons.notifications_outlined),
-                title: Text('Order Updates'),
-                subtitle: Text('Loading preferences...'),
-                trailing: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                leading: SkeletonBox(width: 24, height: 24),
+                title: SkeletonBox(width: 130, height: 14),
+                subtitle: Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: SkeletonBox(width: 190, height: 12),
                 ),
+                trailing: SkeletonBox(width: 42, height: 24),
               ),
               error: (error, stackTrace) => ListTile(
                 leading: const Icon(Icons.notifications_outlined),

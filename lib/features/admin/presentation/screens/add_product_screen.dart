@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
 import '../providers/admin_product_creation_providers.dart';
 import '../providers/admin_product_providers.dart';
 
@@ -243,7 +244,8 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
             const SizedBox(height: 16),
 
             categoriesAsync.when(
-              loading: () => const LinearProgressIndicator(),
+              loading: () =>
+                  const SkeletonBox(width: double.infinity, height: 56),
               error: (error, _) => Text('Categories error: $error'),
               data: (categories) {
                 return DropdownButtonFormField<int>(
@@ -269,7 +271,8 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
             const SizedBox(height: 16),
 
             brandsAsync.when(
-              loading: () => const LinearProgressIndicator(),
+              loading: () =>
+                  const SkeletonBox(width: double.infinity, height: 56),
               error: (error, _) => Text('Brands error: $error'),
               data: (brands) {
                 return DropdownButtonFormField<int>(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
 import '../providers/stock_movement_providers.dart';
 import '../../../products/domain/entities/product_entity.dart';
 import '../../data/services/admin_inventory_export_service.dart';
@@ -74,7 +75,7 @@ class AdminInventoryScreen extends ConsumerWidget {
         ],
       ),
       body: productsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const _InventoryLoadingState(),
         error: (error, stackTrace) => Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -646,5 +647,85 @@ class AdminInventoryScreen extends ConsumerWidget {
         ),
       );
     }
+  }
+}
+
+class _InventoryLoadingState extends StatelessWidget {
+  const _InventoryLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Summary cards
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 4,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.6,
+          ),
+          itemBuilder: (context, index) {
+            return const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    SkeletonBox(width: 90, height: 12),
+                    SkeletonBox(width: 65, height: 24),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+
+        const SizedBox(height: 24),
+
+        const SkeletonBox(width: 150, height: 20),
+        const SizedBox(height: 16),
+
+        // Inventory search/filter area
+        const SkeletonBox(width: double.infinity, height: 50),
+
+        const SizedBox(height: 20),
+
+        // Inventory product rows
+        ...List.generate(
+          5,
+          (index) => const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  SkeletonBox(width: 58, height: 58),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonBox(width: 150, height: 14),
+                        SizedBox(height: 9),
+                        SkeletonBox(width: 100, height: 12),
+                        SizedBox(height: 9),
+                        SkeletonBox(width: 75, height: 12),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 12),
+                  SkeletonBox(width: 55, height: 28),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

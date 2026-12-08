@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
 import '../../domain/entities/product_review_entity.dart';
 import '../providers/review_providers.dart';
 
@@ -27,7 +28,18 @@ class ProductReviewsSection extends ConsumerWidget {
           const SizedBox(height: 16),
 
           reviewsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(width: 110, height: 18),
+                SizedBox(height: 12),
+                SkeletonBox(width: double.infinity, height: 75),
+                SizedBox(height: 12),
+                SkeletonBox(width: double.infinity, height: 75),
+                SizedBox(height: 12),
+                SkeletonBox(width: double.infinity, height: 75),
+              ],
+            ),
             error: (error, stack) =>
                 const Text('Unable to load reviews. Please try again.'),
             data: (reviews) {

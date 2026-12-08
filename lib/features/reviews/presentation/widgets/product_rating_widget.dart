@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
 import '../providers/review_providers.dart';
 
 class ProductRatingWidget extends ConsumerWidget {
@@ -18,10 +19,15 @@ class ProductRatingWidget extends ConsumerWidget {
     final ratingAsync = ref.watch(productRatingSummaryProvider(productId));
 
     return ratingAsync.when(
-      loading: () => const SizedBox(
-        height: 20,
-        width: 20,
-        child: CircularProgressIndicator(strokeWidth: 2),
+      loading: () => const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SkeletonBox(width: 18, height: 18),
+          SizedBox(width: 6),
+          SkeletonBox(width: 28, height: 14),
+          SizedBox(width: 6),
+          SkeletonBox(width: 38, height: 14),
+        ],
       ),
       error: (error, stack) => const SizedBox.shrink(),
       data: (summary) {

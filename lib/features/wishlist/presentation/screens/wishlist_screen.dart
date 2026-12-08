@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_product_grid.dart';
 import '../../../products/presentation/widgets/product_card.dart';
 import '../viewmodels/wishlist_state.dart';
 import '../viewmodels/wishlist_viewmodel.dart';
@@ -36,7 +37,11 @@ class WishlistScreen extends ConsumerWidget {
       ),
 
       body: wishlistAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonProductGrid(
+          itemCount: 6,
+          crossAxisCount: 2,
+          childAspectRatio: 0.68,
+        ),
 
         error: (error, stackTrace) => Center(
           child: Column(

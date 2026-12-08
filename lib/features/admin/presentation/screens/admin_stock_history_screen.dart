@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_list.dart';
 import '../providers/stock_movement_providers.dart';
 import '../../domain/entities/stock_movement_entity.dart';
 
@@ -40,33 +40,31 @@ class _AdminStockHistoryScreenState
   // --------------------------------------------------
 
   List<StockMovementEntity> _filterMovements(
-      List<StockMovementEntity> movements,
-      ) {
+    List<StockMovementEntity> movements,
+  ) {
     final now = DateTime.now();
 
     final filtered = movements.where((movement) {
       final query = _searchQuery.toLowerCase();
 
-      final matchesSearch = query.isEmpty ||
+      final matchesSearch =
+          query.isEmpty ||
           movement.changeType.toLowerCase().contains(query) ||
-          _movementLabel(movement.changeType)
-              .toLowerCase()
-              .contains(query) ||
+          _movementLabel(movement.changeType).toLowerCase().contains(query) ||
           (movement.reason ?? '').toLowerCase().contains(query) ||
-          (movement.referenceOrderId ?? '')
-              .toLowerCase()
-              .contains(query);
+          (movement.referenceOrderId ?? '').toLowerCase().contains(query);
 
-      final matchesMovement = _selectedMovement == 'all' ||
+      final matchesMovement =
+          _selectedMovement == 'all' ||
           movement.changeType == _selectedMovement;
 
       final movementDate = movement.createdAt.toLocal();
 
       final matchesDate = switch (_selectedDateRange) {
         'today' =>
-        movementDate.year == now.year &&
-            movementDate.month == now.month &&
-            movementDate.day == now.day,
+          movementDate.year == now.year &&
+              movementDate.month == now.month &&
+              movementDate.day == now.day,
         '7days' => !movementDate.isBefore(
           now.subtract(const Duration(days: 7)),
         ),
@@ -113,14 +111,14 @@ class _AdminStockHistoryScreenState
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() {
-                    _searchQuery = '';
-                  });
-                },
-              )
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                        });
+                      },
+                    )
                   : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -141,18 +139,12 @@ class _AdminStockHistoryScreenState
                     border: OutlineInputBorder(),
                   ),
                   items: const [
-                    DropdownMenuItem(
-                      value: 'all',
-                      child: Text('All'),
-                    ),
+                    DropdownMenuItem(value: 'all', child: Text('All')),
                     DropdownMenuItem(
                       value: 'manual_adjustment',
                       child: Text('Adjustment'),
                     ),
-                    DropdownMenuItem(
-                      value: 'restock',
-                      child: Text('Restock'),
-                    ),
+                    DropdownMenuItem(value: 'restock', child: Text('Restock')),
                     DropdownMenuItem(
                       value: 'order_placed',
                       child: Text('Order placed'),
@@ -161,10 +153,7 @@ class _AdminStockHistoryScreenState
                       value: 'order_cancelled',
                       child: Text('Cancelled'),
                     ),
-                    DropdownMenuItem(
-                      value: 'return',
-                      child: Text('Return'),
-                    ),
+                    DropdownMenuItem(value: 'return', child: Text('Return')),
                   ],
                   onChanged: (value) {
                     if (value != null) {
@@ -187,22 +176,10 @@ class _AdminStockHistoryScreenState
                     border: OutlineInputBorder(),
                   ),
                   items: const [
-                    DropdownMenuItem(
-                      value: 'all',
-                      child: Text('All time'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'today',
-                      child: Text('Today'),
-                    ),
-                    DropdownMenuItem(
-                      value: '7days',
-                      child: Text('7 days'),
-                    ),
-                    DropdownMenuItem(
-                      value: '30days',
-                      child: Text('30 days'),
-                    ),
+                    DropdownMenuItem(value: 'all', child: Text('All time')),
+                    DropdownMenuItem(value: 'today', child: Text('Today')),
+                    DropdownMenuItem(value: '7days', child: Text('7 days')),
+                    DropdownMenuItem(value: '30days', child: Text('30 days')),
                   ],
                   onChanged: (value) {
                     if (value != null) {
@@ -225,14 +202,8 @@ class _AdminStockHistoryScreenState
               border: OutlineInputBorder(),
             ),
             items: const [
-              DropdownMenuItem(
-                value: 'newest',
-                child: Text('Newest first'),
-              ),
-              DropdownMenuItem(
-                value: 'oldest',
-                child: Text('Oldest first'),
-              ),
+              DropdownMenuItem(value: 'newest', child: Text('Newest first')),
+              DropdownMenuItem(value: 'oldest', child: Text('Oldest first')),
             ],
             onChanged: (value) {
               if (value != null) {
@@ -343,9 +314,9 @@ class _AdminStockHistoryScreenState
   // --------------------------------------------------
 
   Widget _buildMovementCard(
-      BuildContext context,
-      StockMovementEntity movement,
-      ) {
+    BuildContext context,
+    StockMovementEntity movement,
+  ) {
     final color = _movementColor(movement.changeType);
     final isAddition = movement.quantityChange > 0;
 
@@ -360,10 +331,7 @@ class _AdminStockHistoryScreenState
               children: [
                 CircleAvatar(
                   backgroundColor: color.withValues(alpha: 0.12),
-                  child: Icon(
-                    _movementIcon(movement.changeType),
-                    color: color,
-                  ),
+                  child: Icon(_movementIcon(movement.changeType), color: color),
                 ),
 
                 const SizedBox(width: 12),
@@ -406,31 +374,18 @@ class _AdminStockHistoryScreenState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _stockValue(
-                  'Previous Stock',
-                  movement.previousStock,
-                ),
+                _stockValue('Previous Stock', movement.previousStock),
 
-                const Icon(
-                  Icons.arrow_forward,
-                  color: Colors.grey,
-                ),
+                const Icon(Icons.arrow_forward, color: Colors.grey),
 
-                _stockValue(
-                  'New Stock',
-                  movement.newStock,
-                ),
+                _stockValue('New Stock', movement.newStock),
               ],
             ),
 
-            if (movement.reason != null &&
-                movement.reason!.isNotEmpty) ...[
+            if (movement.reason != null && movement.reason!.isNotEmpty) ...[
               const SizedBox(height: 16),
 
-              Text(
-                'Reason',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
+              Text('Reason', style: Theme.of(context).textTheme.labelMedium),
 
               const SizedBox(height: 4),
 
@@ -468,22 +423,13 @@ class _AdminStockHistoryScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.grey,
-            fontSize: 12,
-          ),
-        ),
+        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
 
         const SizedBox(height: 4),
 
         Text(
           '$value units',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
       ],
     );
@@ -506,9 +452,7 @@ class _AdminStockHistoryScreenState
           IconButton(
             tooltip: 'Refresh',
             onPressed: () {
-              ref.invalidate(
-                productStockMovementsProvider(widget.productId),
-              );
+              ref.invalidate(productStockMovementsProvider(widget.productId));
             },
             icon: const Icon(Icons.refresh),
           ),
@@ -522,9 +466,8 @@ class _AdminStockHistoryScreenState
             padding: const EdgeInsets.all(16),
             child: Text(
               widget.productName,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
 
@@ -532,9 +475,7 @@ class _AdminStockHistoryScreenState
 
           Expanded(
             child: movementsAsync.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(),
-              ),
+              loading: () => const SkeletonList(itemCount: 6),
 
               error: (error, stackTrace) => Center(
                 child: Padding(
@@ -554,19 +495,14 @@ class _AdminStockHistoryScreenState
 
                       const SizedBox(height: 8),
 
-                      Text(
-                        '$error',
-                        textAlign: TextAlign.center,
-                      ),
+                      Text('$error', textAlign: TextAlign.center),
 
                       const SizedBox(height: 12),
 
                       FilledButton(
                         onPressed: () {
                           ref.invalidate(
-                            productStockMovementsProvider(
-                              widget.productId,
-                            ),
+                            productStockMovementsProvider(widget.productId),
                           );
                         },
                         child: const Text('Retry'),
@@ -577,8 +513,7 @@ class _AdminStockHistoryScreenState
               ),
 
               data: (movements) {
-                final filteredMovements =
-                _filterMovements(movements);
+                final filteredMovements = _filterMovements(movements);
 
                 return RefreshIndicator(
                   onRefresh: () async {
@@ -593,44 +528,40 @@ class _AdminStockHistoryScreenState
 
                   child: filteredMovements.isEmpty
                       ? ListView(
-                    physics:
-                    const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      const SizedBox(height: 70),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            const SizedBox(height: 70),
 
-                      Icon(
-                        movements.isEmpty
-                            ? Icons.history
-                            : Icons.search_off,
-                        size: 56,
-                        color: Colors.grey,
-                      ),
+                            Icon(
+                              movements.isEmpty
+                                  ? Icons.history
+                                  : Icons.search_off,
+                              size: 56,
+                              color: Colors.grey,
+                            ),
 
-                      const SizedBox(height: 12),
+                            const SizedBox(height: 12),
 
-                      Center(
-                        child: Text(
-                          movements.isEmpty
-                              ? 'No stock movements recorded yet'
-                              : 'No matching stock movements found',
-                        ),
-                      ),
-                    ],
-                  )
+                            Center(
+                              child: Text(
+                                movements.isEmpty
+                                    ? 'No stock movements recorded yet'
+                                    : 'No matching stock movements found',
+                              ),
+                            ),
+                          ],
+                        )
                       : ListView.builder(
-                    physics:
-                    const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                    ),
-                    itemCount: filteredMovements.length,
-                    itemBuilder: (context, index) {
-                      return _buildMovementCard(
-                        context,
-                        filteredMovements[index],
-                      );
-                    },
-                  ),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: filteredMovements.length,
+                          itemBuilder: (context, index) {
+                            return _buildMovementCard(
+                              context,
+                              filteredMovements[index],
+                            );
+                          },
+                        ),
                 );
               },
             ),

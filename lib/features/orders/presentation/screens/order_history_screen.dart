@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_list.dart';
 import '../../domain/entities/order_entity.dart';
 import '../viewmodels/order_state.dart';
 import '../viewmodels/order_viewmodel.dart';
@@ -35,7 +37,7 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('My Orders')),
       body: orderAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonList(itemCount: 5),
         error: (error, stackTrace) => _buildErrorState(),
         data: (orderState) {
           if (orderState.isEmpty) {
@@ -525,6 +527,11 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
                     ? CachedNetworkImage(
                         imageUrl: item.productImageUrl!,
                         fit: BoxFit.contain,
+                        placeholder: (context, url) => const SkeletonBox(
+                          width: double.infinity,
+                          height: double.infinity,
+                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                        ),
                         errorWidget: (_, _, _) =>
                             const Icon(Icons.image_not_supported_outlined),
                       )

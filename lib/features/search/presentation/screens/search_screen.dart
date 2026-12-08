@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/widgets/skeleton_list.dart';
 import '../providers/search_providers.dart';
 import '../providers/recent_search_provider.dart';
 
@@ -98,7 +99,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final suggestions = ref.watch(searchSuggestionsProvider(_debouncedQuery));
 
     return suggestions.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonList(itemCount: 5),
       error: (error, stackTrace) =>
           Center(child: Text('Unable to load suggestions: $error')),
       data: (products) {

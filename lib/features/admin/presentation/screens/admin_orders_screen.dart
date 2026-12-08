@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_list.dart';
 import '../../../orders/domain/entities/order_entity.dart';
 import '../../data/services/admin_order_export_service.dart';
 import '../providers/admin_order_providers.dart';
@@ -283,7 +284,7 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
         ],
       ),
       body: ordersAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonList(itemCount: 6),
         error: (error, stackTrace) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

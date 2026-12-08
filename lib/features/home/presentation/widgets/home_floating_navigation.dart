@@ -42,11 +42,6 @@ class HomeFloatingNavigation extends StatelessWidget {
                   onTap: () {},
                 ),
                 _NavigationItem(
-                  icon: Icons.person_outline_rounded,
-                  label: 'Profile',
-                  onTap: () => context.push('/profile'),
-                ),
-                _NavigationItem(
                   icon: Icons.shopping_cart_outlined,
                   label: 'Cart',
                   badgeCount: cartItemCount,
@@ -62,6 +57,11 @@ class HomeFloatingNavigation extends StatelessWidget {
                   icon: Icons.receipt_long_outlined,
                   label: 'Orders',
                   onTap: () => context.push('/orders'),
+                ),
+                _NavigationItem(
+                  icon: Icons.person_outline_rounded,
+                  label: 'Profile',
+                  onTap: () => context.push('/profile'),
                 ),
               ],
             ),

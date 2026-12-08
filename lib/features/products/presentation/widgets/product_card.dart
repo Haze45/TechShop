@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
 import '../../../comparison/presentation/providers/comparison_provider.dart';
 import '../../domain/entities/product_entity.dart';
 
@@ -67,8 +68,15 @@ class ProductCard extends StatelessWidget {
                             memCacheHeight: 400,
                             maxWidthDiskCache: 600,
                             maxHeightDiskCache: 600,
-                            placeholder: (context, url) => const Center(
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                            placeholder: (context, url) => const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: SkeletonBox(
+                                width: double.infinity,
+                                height: double.infinity,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(10),
+                                ),
+                              ),
                             ),
                             errorWidget: (context, url, error) => const Center(
                               child: Icon(

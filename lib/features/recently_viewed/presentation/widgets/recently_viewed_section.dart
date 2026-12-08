@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_horizontal_products.dart';
 import '../../../products/domain/entities/product_entity.dart';
 import '../../../products/presentation/providers/product_providers.dart';
 import '../providers/recently_viewed_provider.dart';
@@ -31,9 +33,10 @@ class RecentlyViewedSection extends ConsumerWidget {
       if (productsAsync.every((item) => item.hasError)) {
         return const SizedBox.shrink();
       }
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Center(child: CircularProgressIndicator()),
+      return const SkeletonHorizontalProducts(
+        title: 'Recently Viewed',
+        itemCount: 3,
+        height: 225,
       );
     }
 
@@ -96,6 +99,16 @@ class RecentlyViewedSection extends ConsumerWidget {
                               : CachedNetworkImage(
                                   imageUrl: imageUrl,
                                   fit: BoxFit.contain,
+                                  placeholder: (context, url) => const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: SkeletonBox(
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      borderRadius: BorderRadius.all(
+                                        Radius.circular(8),
+                                      ),
+                                    ),
+                                  ),
                                   errorWidget: (_, _, _) =>
                                       const Icon(Icons.broken_image),
                                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
 import '../providers/app_info_provider.dart';
 
 class AboutScreen extends ConsumerWidget {
@@ -85,7 +86,7 @@ class AboutScreen extends ConsumerWidget {
 
           Center(
             child: appInfoAsync.when(
-              loading: () => const CircularProgressIndicator(),
+              loading: () => const SkeletonBox(width: 125, height: 16),
               error: (error, stackTrace) => const Text('Version unavailable'),
               data: (info) => Text(
                 'Version ${info.version} (${info.buildNumber})',

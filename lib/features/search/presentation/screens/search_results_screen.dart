@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_product_grid.dart';
 import '../providers/search_providers.dart';
 import '../../../products/domain/entities/product_entity.dart';
 import '../../../products/presentation/widgets/product_card.dart';
@@ -291,8 +294,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     final categoriesAsync = ref.watch(searchFilterCategoriesProvider);
 
     return categoriesAsync.when(
-      loading: () =>
-          const SizedBox(width: 110, child: LinearProgressIndicator()),
+      loading: () => const SizedBox(width: 110, child: SkeletonBox(height: 38)),
       error: (_, _) => const Text('Categories unavailable'),
       data: (categories) {
         return DropdownButton<int?>(
@@ -331,8 +333,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     final brandsAsync = ref.watch(searchFilterBrandsProvider);
 
     return brandsAsync.when(
-      loading: () =>
-          const SizedBox(width: 90, child: LinearProgressIndicator()),
+      loading: () => const SizedBox(width: 90, child: SkeletonBox(height: 38)),
       error: (_, _) => const Text('Brands unavailable'),
       data: (brands) {
         return DropdownButton<int?>(
@@ -376,7 +377,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
         actions: [_buildSortMenu()],
       ),
       body: _isInitialLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonProductGrid(itemCount: 6, childAspectRatio: 0.62)
           : _initialError != null
           ? _buildInitialError()
           : _products.isEmpty

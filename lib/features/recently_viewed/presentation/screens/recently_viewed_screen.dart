@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
 import '../../../products/presentation/providers/product_providers.dart';
 import '../providers/recently_viewed_provider.dart';
 
@@ -104,8 +105,30 @@ class _RecentlyViewedProduct extends ConsumerWidget {
     final productAsync = ref.watch(productDetailsProvider(productId));
 
     return productAsync.when(
-      loading: () =>
-          const Card(child: ListTile(title: LinearProgressIndicator())),
+      loading: () => Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              const SkeletonBox(width: 56, height: 56),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 150, height: 14),
+                    SizedBox(height: 9),
+                    SkeletonBox(width: 85, height: 12),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SkeletonBox(width: 24, height: 24),
+            ],
+          ),
+        ),
+      ),
       error: (error, stackTrace) => const SizedBox.shrink(),
       data: (product) {
         if (product == null) {

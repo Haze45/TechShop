@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_list.dart';
 import '../providers/support_providers.dart';
 
 class AdminSupportTicketsScreen extends ConsumerStatefulWidget {
@@ -42,7 +43,7 @@ class _AdminSupportTicketsScreenState
         ],
       ),
       body: ticketsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonList(itemCount: 6),
         error: (error, stackTrace) =>
             Center(child: Text('Unable to load tickets: $error')),
         data: (tickets) {

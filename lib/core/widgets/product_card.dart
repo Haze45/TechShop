@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tech_shop/core/widgets/skeleton_box.dart';
 
 import '../../features/comparison/presentation/providers/comparison_provider.dart';
 import '../../features/reviews/presentation/widgets/product_rating_widget.dart';
@@ -67,11 +68,14 @@ class ProductCard extends ConsumerWidget {
                         imageUrl: imageUrl,
                         fit: BoxFit.contain,
 
-                        placeholder: (context, url) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        },
+                        placeholder: (context, url) => const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: SkeletonBox(
+                            width: double.infinity,
+                            height: double.infinity,
+                            borderRadius: BorderRadius.all(Radius.circular(10)),
+                          ),
+                        ),
 
                         errorWidget: (context, url, error) {
                           return const Icon(

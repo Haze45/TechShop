@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_product_grid.dart';
 import '../../../cart/presentation/viewmodels/cart_viewmodel.dart';
 import '../../../products/domain/entities/product_entity.dart';
 import '../../../products/presentation/providers/product_interaction_providers.dart';
@@ -61,7 +63,11 @@ class ComparisonScreen extends ConsumerWidget {
         ],
       ),
       body: isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonProductGrid(
+              itemCount: 2,
+              crossAxisCount: 2,
+              childAspectRatio: 0.55,
+            )
           : hasError
           ? Center(
               child: Column(
@@ -225,6 +231,13 @@ class ComparisonScreen extends ConsumerWidget {
                       : CachedNetworkImage(
                           imageUrl: imageUrl,
                           fit: BoxFit.contain,
+                          placeholder: (context, url) => const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: SkeletonBox(
+                              width: double.infinity,
+                              height: double.infinity,
+                            ),
+                          ),
                           errorWidget: (_, _, _) =>
                               const Icon(Icons.broken_image),
                         ),

@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+
 class ProductImageGallery extends StatefulWidget {
   final List<String> imageUrls;
 
@@ -93,8 +95,14 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
                         maxWidthDiskCache: 1200,
                         maxHeightDiskCache: 1200,
 
-                        placeholder: (_, _) =>
-                            const Center(child: CircularProgressIndicator()),
+                        placeholder: (context, url) => const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: SkeletonBox(
+                            width: double.infinity,
+                            height: double.infinity,
+                            borderRadius: BorderRadius.all(Radius.circular(10)),
+                          ),
+                        ),
                         errorWidget: (_, _, _) =>
                             const Icon(Icons.broken_image_outlined, size: 60),
                       ),
@@ -174,11 +182,12 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
                       maxWidthDiskCache: 300,
                       maxHeightDiskCache: 300,
 
-                      placeholder: (_, _) => const Center(
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                      placeholder: (context, url) => const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: SkeletonBox(
+                          width: double.infinity,
+                          height: double.infinity,
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
                         ),
                       ),
 
@@ -251,7 +260,14 @@ class _FullScreenProductImageState extends State<_FullScreenProductImage> {
                 fit: BoxFit.contain,
                 memCacheWidth: 1600,
                 memCacheHeight: 1600,
-                placeholder: (_, _) => const CircularProgressIndicator(),
+                placeholder: (context, url) => const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: SkeletonBox(
+                    width: double.infinity,
+                    height: double.infinity,
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                  ),
+                ),
                 errorWidget: (_, _, _) => const Icon(
                   Icons.broken_image,
                   color: Colors.white,

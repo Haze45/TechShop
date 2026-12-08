@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_list.dart';
 import '../providers/admin_product_providers.dart';
 import '../../../products/domain/entities/product_entity.dart';
 
@@ -38,7 +40,7 @@ class _AdminProductsScreenState extends ConsumerState<AdminProductsScreen> {
         label: const Text('Add Product'),
       ),
       body: productsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const _AdminProductsLoadingState(),
         error: (error, stackTrace) => Center(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -247,6 +249,34 @@ class _StatusLabel extends StatelessWidget {
           fontWeight: FontWeight.bold,
         ),
       ),
+    );
+  }
+}
+
+class _AdminProductsLoadingState extends StatelessWidget {
+  const _AdminProductsLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: SkeletonBox(width: double.infinity, height: 55),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              SkeletonBox(width: 120, height: 14),
+              Spacer(),
+              SkeletonBox(width: 90, height: 14),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Expanded(child: SkeletonList(itemCount: 5)),
+      ],
     );
   }
 }

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_detail.dart';
 import '../providers/auth_providers.dart';
 
 final profileAvatarUrlProvider = FutureProvider.autoDispose<String?>((ref) {
@@ -153,8 +155,14 @@ class ProfileScreen extends ConsumerWidget {
     final avatarState = ref.watch(profileAvatarUrlProvider);
 
     return avatarState.when(
-      loading: () =>
-          const CircleAvatar(radius: 48, child: CircularProgressIndicator()),
+      loading: () => const CircleAvatar(
+        radius: 48,
+        child: SkeletonBox(
+          width: 96,
+          height: 96,
+          borderRadius: BorderRadius.all(Radius.circular(48)),
+        ),
+      ),
       error: (_, _) =>
           const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 50)),
       data: (avatarUrl) => CircleAvatar(
@@ -248,7 +256,7 @@ class ProfileScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('My Profile')),
       body: authState.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonDetail(),
         error: (error, stackTrace) => Center(child: Text('Error: $error')),
         data: (user) {
           if (user == null) {

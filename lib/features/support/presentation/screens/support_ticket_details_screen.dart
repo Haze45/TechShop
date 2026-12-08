@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_list.dart';
 import '../../domain/entities/support_ticket_entity.dart';
 import '../providers/support_providers.dart';
 
@@ -65,7 +67,7 @@ class _SupportTicketDetailsScreenState
     return Scaffold(
       appBar: AppBar(title: const Text('Support Conversation')),
       body: ticketAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonList(itemCount: 6),
         error: (error, stackTrace) =>
             Center(child: Text('Unable to load ticket: $error')),
         data: (ticket) {
@@ -80,8 +82,7 @@ class _SupportTicketDetailsScreenState
 
               Expanded(
                 child: messagesAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const _ConversationLoadingState(),
                   error: (error, stackTrace) =>
                       Center(child: Text('Unable to load messages: $error')),
                   data: (messages) {
@@ -229,6 +230,44 @@ class _TicketHeader extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ConversationLoadingState extends StatelessWidget {
+  const _ConversationLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: 5,
+      itemBuilder: (context, index) {
+        final isRight = index.isOdd;
+
+        return Align(
+          alignment: isRight ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: MediaQuery.sizeOf(context).width * 0.68,
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(width: isRight ? 90 : 120, height: 12),
+                const SizedBox(height: 10),
+                const SkeletonBox(width: double.infinity, height: 12),
+                const SizedBox(height: 7),
+                SkeletonBox(width: isRight ? 100 : 150, height: 12),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

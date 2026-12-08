@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../../../../core/config/env.dart';
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_detail.dart';
 import '../../../addresses/domain/entities/address_entity.dart';
 import '../../../addresses/presentation/providers/address_providers.dart';
 import '../../../cart/presentation/viewmodels/cart_state.dart';
@@ -76,7 +78,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
       body: cartAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonDetail(),
         error: (error, stackTrace) =>
             Center(child: Text('Unable to load cart: $error')),
         data: (cartState) {
@@ -101,8 +103,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ref
                 .watch(addressesProvider)
                 .when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 150, height: 18),
+                      SizedBox(height: 12),
+                      SkeletonBox(width: double.infinity, height: 75),
+                      SizedBox(height: 12),
+                      SkeletonBox(width: double.infinity, height: 75),
+                    ],
+                  ),
                   error: (error, stackTrace) => Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Text(

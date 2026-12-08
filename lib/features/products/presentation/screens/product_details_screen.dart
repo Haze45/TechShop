@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_detail.dart';
+import '../../../../core/widgets/skeleton_horizontal_products.dart';
 import '../../../comparison/presentation/providers/comparison_provider.dart';
 import '../../../comparison/presentation/widgets/comparison_button.dart';
 import '../../../recently_viewed/presentation/providers/recently_viewed_provider.dart';
@@ -121,16 +124,7 @@ class ProductDetailsScreen extends ConsumerWidget {
         ],
       ),
       body: productAsync.when(
-        loading: () => const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text('Loading product details...'),
-            ],
-          ),
-        ),
+        loading: () => const SkeletonDetail(),
 
         error: (error, stackTrace) => Center(
           child: Padding(
@@ -643,9 +637,11 @@ class ProductDetailsScreen extends ConsumerWidget {
     );
 
     return relatedProductsAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonHorizontalProducts(
+        title: 'Related Products',
+        itemCount: 3,
+        height: 245,
+        itemWidth: 155,
       ),
 
       error: (error, stackTrace) {
@@ -709,8 +705,10 @@ class ProductDetailsScreen extends ConsumerWidget {
                                       imageUrl: product.images.first.imageUrl,
                                       fit: BoxFit.contain,
                                       placeholder: (context, url) =>
-                                          const Center(
-                                            child: CircularProgressIndicator(),
+                                          const SkeletonBox(
+                                            width: double.infinity,
+                                            height: 135,
+                                            borderRadius: BorderRadius.zero,
                                           ),
                                       errorWidget: (context, url, error) =>
                                           const Icon(Icons.image_not_supported),

@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_box.dart';
+import '../../../../core/widgets/skeleton_detail.dart';
 import '../../domain/entities/order_entity.dart';
 import '../../domain/entities/order_item_entity.dart';
 import '../viewmodels/order_viewmodel.dart';
@@ -30,7 +32,7 @@ class OrderDetailsScreen extends ConsumerWidget {
         ],
       ),
       body: orderFuture.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonDetail(),
         error: (error, stackTrace) =>
             Center(child: Text('Unable to load order: $error')),
         data: (order) {
@@ -206,6 +208,11 @@ class OrderDetailsScreen extends ConsumerWidget {
                     ? CachedNetworkImage(
                         imageUrl: item.productImageUrl!,
                         fit: BoxFit.contain,
+                        placeholder: (context, url) => const SkeletonBox(
+                          width: double.infinity,
+                          height: double.infinity,
+                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                        ),
                         errorWidget: (_, _, _) => const Icon(
                           Icons.image_not_supported_outlined,
                           size: 35,

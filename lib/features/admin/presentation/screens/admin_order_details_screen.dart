@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/skeleton_detail.dart';
 import '../../../orders/domain/entities/order_entity.dart';
 import '../providers/admin_order_providers.dart';
 
@@ -27,7 +28,7 @@ class AdminOrderDetailsScreen extends ConsumerWidget {
         ],
       ),
       body: orderAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonDetail(),
         error: (error, stackTrace) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

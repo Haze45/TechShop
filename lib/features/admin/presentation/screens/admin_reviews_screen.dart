@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/skeleton_list.dart';
 import '../providers/admin_review_providers.dart';
 
 class AdminReviewsScreen extends ConsumerStatefulWidget {
@@ -69,7 +70,7 @@ class _AdminReviewsScreenState extends ConsumerState<AdminReviewsScreen> {
           ),
           Expanded(
             child: reviewsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const SkeletonList(itemCount: 5),
               error: (error, stack) => Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

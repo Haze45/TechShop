@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/skeleton_list.dart';
 import '../../domain/entities/support_ticket_entity.dart';
 import '../providers/support_providers.dart';
 
@@ -33,7 +34,7 @@ class MySupportTicketsScreen extends ConsumerWidget {
         label: const Text('New Ticket'),
       ),
       body: ticketsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonList(itemCount: 5),
         error: (error, stackTrace) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
