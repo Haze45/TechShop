@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +20,6 @@ import '../widgets/home_empty_products.dart';
 import '../widgets/home_error_state.dart';
 import '../widgets/home_floating_navigation.dart';
 import '../widgets/home_loading_state.dart';
-import '../widgets/home_pagination.dart';
 import '../widgets/home_product_carousel_section.dart';
 import '../widgets/home_product_grid.dart';
 import '../widgets/home_product_section_header.dart';
@@ -34,9 +35,40 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final GlobalKey _allProductsKey = GlobalKey();
+  late final ScrollController _scrollController;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _scrollController = ScrollController()..addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+
+    final position = _scrollController.position;
+
+    // Start loading when 500 pixels remain below the viewport.
+    if (position.extentAfter > 500) return;
+
+    final productState = ref.read(productViewModelProvider).value;
+
+    if (productState == null ||
+        !productState.hasMore ||
+        productState.isLoadingMore) {
+      return;
+    }
+
+    unawaited(ref.read(productViewModelProvider.notifier).loadMoreProducts());
+  }
 
   @override
   void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+
     super.dispose();
   }
 
@@ -156,6 +188,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: RefreshIndicator(
             onRefresh: _refresh,
             child: CustomScrollView(
+              controller: _scrollController,
               physics: const BouncingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
               ),
@@ -291,15 +324,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onWishlistTap: _toggleWishlist,
                   ),
 
-                // Pagination
-                if (productState.hasMore)
-                  HomePagination(
-                    isLoadingMore: productState.isLoadingMore,
-                    onLoadMore: () {
-                      ref
-                          .read(productViewModelProvider.notifier)
-                          .loadMoreProducts();
-                    },
+                // Automatic pagination loading indicator.
+                if (productState.isLoadingMore)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: SizedBox(
+                          height: 28,
+                          width: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        ),
+                      ),
+                    ),
                   ),
 
                 const SliverToBoxAdapter(child: SizedBox(height: 24)),
