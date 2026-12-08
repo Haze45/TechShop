@@ -19,7 +19,7 @@ class ComparisonButton extends ConsumerWidget {
               context.push('/compare');
             },
       icon: const Icon(Icons.compare_arrows),
-      label: Text('Compare ($count)'),
+      label: Text('$count'),
     );
   }
 }
