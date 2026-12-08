@@ -33,7 +33,7 @@ class HomeSearchHeader extends ConsumerWidget {
 }
 
 class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _HomeSearchHeaderDelegate({
+  const _HomeSearchHeaderDelegate({
     required this.onTap,
     required this.topInset,
     required this.isCompareSelected,
@@ -67,146 +67,163 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
     final showCompare = shrinkOffset > 1;
 
     return ClipRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Container(
-          color: colorScheme.surface.withValues(alpha: 0.40),
-          child: Stack(
-            children: [
-              // TechShop branding row.
-              Positioned(
-                top: topInset,
-                left: 0,
-                right: 0,
-                height: toolbarHeight,
-                child: IgnorePointer(
-                  ignoring: progress > 0.95,
-                  child: Opacity(
-                    opacity: 1.0 - progress,
-                    child: Transform.translate(
-                      offset: Offset(0, -toolbarHeight * progress),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'TechShop',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ),
+      child: Stack(
+        children: [
+          // Top fading edge using ShaderMask.
+          Positioned.fill(
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (Rect bounds) {
+                return const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Colors.white, Colors.transparent],
+                  stops: [0.0, 0.45, 1.0],
+                ).createShader(bounds);
+              },
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 1.5, sigmaY: 1.5),
+                child: Container(
+                  color: colorScheme.surface.withValues(alpha: 0.72),
+                ),
+              ),
+            ),
+          ),
+
+          // TechShop branding row.
+          Positioned(
+            top: topInset,
+            left: 0,
+            right: 0,
+            height: toolbarHeight,
+            child: IgnorePointer(
+              ignoring: progress > 0.95,
+              child: Opacity(
+                opacity: 1.0 - progress,
+                child: Transform.translate(
+                  offset: Offset(0, -toolbarHeight * progress),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'TechShop',
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
                 ),
               ),
+            ),
+          ),
 
-              // Pinned search bar and Compare icon.
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: searchAreaHeight,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
+          // Pinned search bar and Compare icon.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: searchAreaHeight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                children: [
+                  // Search field.
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(30),
+                      child: Material(
+                        color: colorScheme.surface.withValues(alpha: 0.94),
+                        child: InkWell(
+                          onTap: onTap,
                           borderRadius: BorderRadius.circular(30),
-                          child: Material(
-                            color: colorScheme.surface.withValues(alpha: 0.94),
-                            child: InkWell(
-                              onTap: onTap,
+                          child: Container(
+                            height: 56,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(30),
-                              child: Container(
-                                height: 56,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(30),
-                                  border: Border.all(
-                                    color: colorScheme.outlineVariant
-                                        .withValues(alpha: 0.65),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.search,
-                                      size: 25,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        'Search smartphones and laptops',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.mic_none_rounded,
-                                      size: 23,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                  ],
+                              border: Border.all(
+                                color: colorScheme.outlineVariant.withValues(
+                                  alpha: 0.65,
                                 ),
                               ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.search,
+                                  size: 25,
+                                  color: colorScheme.onSurface,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Search smartphones and laptops',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.mic_none_rounded,
+                                  size: 23,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
+                    ),
+                  ),
 
-                      // Compare icon appears only when header is collapsed.
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeInOut,
-                        width: showCompare ? 44 : 0,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 200),
-                          opacity: showCompare ? 1 : 0,
-                          child: showCompare
-                              ? Padding(
-                                  padding: const EdgeInsets.only(left: 4),
-                                  child: Material(
-                                    color: isCompareSelected
-                                        ? colorScheme.primary
-                                        : Colors.transparent,
-                                    shape: const CircleBorder(),
-                                    child: InkWell(
-                                      customBorder: const CircleBorder(),
-                                      onTap: () => context.push('/compare'),
-                                      child: SizedBox(
-                                        width: 40,
-                                        height: 40,
-                                        child: Icon(
-                                          Icons.compare_arrows_rounded,
-                                          size: isCompareSelected ? 27 : 24,
-                                          weight: isCompareSelected ? 700 : 400,
-                                          color: isCompareSelected
-                                              ? colorScheme.onPrimary
-                                              : colorScheme.onSurface,
-                                        ),
-                                      ),
+                  // Compare icon.
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    width: showCompare ? 44 : 0,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      opacity: showCompare ? 1 : 0,
+                      child: showCompare
+                          ? Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Material(
+                                color: isCompareSelected
+                                    ? colorScheme.primary
+                                    : Colors.transparent,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () {
+                                    context.push('/compare');
+                                  },
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: Icon(
+                                      Icons.compare_arrows_rounded,
+                                      size: 25,
+                                      weight: isCompareSelected ? 700 : 400,
+                                      color: isCompareSelected
+                                          ? colorScheme.onPrimary
+                                          : colorScheme.onSurface,
                                     ),
                                   ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                    ],
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
