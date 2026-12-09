@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
 
 import '../../domain/entities/address_entity.dart';
 import '../viewmodels/address_viewmodel.dart';
@@ -26,6 +28,8 @@ class _AddressFormState extends ConsumerState<AddressForm> {
   late final TextEditingController _stateController;
   late final TextEditingController _postalCodeController;
   late final TextEditingController _countryController;
+
+  bool _isGettingLocation = false;
 
   @override
   void initState() {
@@ -74,6 +78,104 @@ class _AddressFormState extends ConsumerState<AddressForm> {
       return 'This field is required';
     }
     return null;
+  }
+
+  Future<void> _getCurrentLocation() async {
+    setState(() => _isGettingLocation = true);
+
+    try {
+      // Check whether location services are enabled.
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+
+      if (!serviceEnabled) {
+        throw Exception('Location services are disabled. Please enable GPS.');
+      }
+
+      // Check location permission.
+      LocationPermission permission = await Geolocator.checkPermission();
+
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied) {
+        throw Exception('Location permission was denied.');
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        throw Exception(
+          'Location permission is permanently denied. '
+          'Please enable it in app settings.',
+        );
+      }
+
+      // Get current device location.
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+
+      // Convert coordinates into a readable address.
+      final geocoding = Geocoding();
+
+      final placemarks = await geocoding.placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
+
+      if (placemarks.isEmpty) {
+        throw Exception('Unable to find an address for this location.');
+      }
+
+      final place = placemarks.first;
+
+      // Build address line without duplicate or empty values.
+      final List<String?> rawAddressParts = [
+        place.name,
+        place.street,
+        place.subLocality,
+      ];
+
+      final addressParts = rawAddressParts
+          .whereType<String>()
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty)
+          .toSet();
+
+      final addressLine = addressParts.join(', ');
+
+      if (!mounted) return;
+
+      setState(() {
+        if (addressLine.isNotEmpty) {
+          _address1Controller.text = addressLine;
+        }
+
+        _cityController.text =
+            place.locality ?? place.subAdministrativeArea ?? '';
+
+        _stateController.text = place.administrativeArea ?? '';
+
+        _postalCodeController.text = place.postalCode ?? '';
+
+        _countryController.text = place.country ?? 'India';
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Current location fetched successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to get current location: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isGettingLocation = false);
+      }
+    }
   }
 
   Future<void> _saveAddress() async {
@@ -169,6 +271,26 @@ class _AddressFormState extends ConsumerState<AddressForm> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _isGettingLocation ? null : _getCurrentLocation,
+                icon: _isGettingLocation
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.my_location),
+                label: Text(
+                  _isGettingLocation
+                      ? 'Fetching Current Location...'
+                      : 'Use Current Location',
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
             _buildField(controller: _nameController, label: 'Full Name'),
             _buildField(
               controller: _phoneController,
@@ -229,7 +351,9 @@ class _AddressFormState extends ConsumerState<AddressForm> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(widget.isEditing ? 'Update Address' : 'Save Address'),
+                    : Text(
+                        widget.isEditing ? 'Update Address' : 'Save Address',
+                      ),
               ),
             ),
           ],

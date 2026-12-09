@@ -62,6 +62,8 @@ dependencies:
   shared_preferences: ^2.5.6
   package_info_plus: ^10.2.2
   speech_to_text: ^7.5.0
+  geolocator: ^14.0.1
+  geocoding: ^5.1.0
 
 dev_dependencies:
   flutter_test:
