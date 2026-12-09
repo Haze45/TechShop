@@ -202,9 +202,11 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
   }
 
   Future<void> sortProducts(ProductSortOption option) async {
-    final current = _currentState.copyWith(sortOption: option);
+    final previous = _currentState;
 
-    state = const AsyncLoading();
+    final current = previous.copyWith(sortOption: option, isLoadingMore: false);
+
+    state = AsyncData(current);
 
     try {
       final products = await _fetchProducts(page: 0, current: current);
@@ -214,10 +216,13 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
           products: products,
           currentPage: 0,
           hasMore: products.length == pageSize,
+          isLoadingMore: false,
         ),
       );
     } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+      state = AsyncData(previous);
+
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 

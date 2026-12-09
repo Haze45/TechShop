@@ -187,42 +187,35 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   // Payment method selector
+
   Widget _buildPaymentMethodSelector() {
-    return Card(
-      child: Column(
-        children: [
-          RadioListTile<String>(
-            value: 'cod',
-            groupValue: _selectedPaymentMethod,
-            onChanged: (value) {
-              if (value == null) return;
+    return RadioGroup<String>(
+      groupValue: _selectedPaymentMethod,
+      onChanged: (value) {
+        if (value == null) return;
 
-              setState(() {
-                _selectedPaymentMethod = value;
-              });
-            },
-            title: const Text('Cash on Delivery'),
-            subtitle: const Text('Pay when your order arrives.'),
-            secondary: const Icon(Icons.local_shipping_outlined),
-          ),
-
-          const Divider(height: 1),
-
-          RadioListTile<String>(
-            value: 'razorpay',
-            groupValue: _selectedPaymentMethod,
-            onChanged: (value) {
-              if (value == null) return;
-
-              setState(() {
-                _selectedPaymentMethod = value;
-              });
-            },
-            title: const Text('Pay Online'),
-            subtitle: const Text('Pay securely using Razorpay.'),
-            secondary: const Icon(Icons.payment),
-          ),
-        ],
+        setState(() {
+          _selectedPaymentMethod = value;
+        });
+      },
+      child: Card(
+        child: Column(
+          children: [
+            RadioListTile<String>(
+              value: 'cod',
+              title: const Text('Cash on Delivery'),
+              subtitle: const Text('Pay when your order arrives.'),
+              secondary: const Icon(Icons.local_shipping_outlined),
+            ),
+            const Divider(height: 1),
+            RadioListTile<String>(
+              value: 'razorpay',
+              title: const Text('Pay Online'),
+              subtitle: const Text('Pay securely using Razorpay.'),
+              secondary: const Icon(Icons.payment),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -403,11 +396,29 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
       _razorpayService.openCheckout(options);
     } catch (error) {
+      final pendingOrderId = _pendingOrderId;
+
+      if (pendingOrderId != null) {
+        try {
+          await ref
+              .read(orderViewModelProvider.notifier)
+              .cancelOrder(pendingOrderId);
+
+          _pendingOrderId = null;
+        } catch (cancelError) {
+          debugPrint('Unable to cancel pending order: $cancelError');
+        }
+      }
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Unable to open Razorpay: $error'),
+          content: Text(
+            'Unable to open payment gateway. Your order cancellation '
+            'was ${_pendingOrderId == null ? 'processed' : 'not confirmed'}. '
+            'Error: $error',
+          ),
           backgroundColor: Colors.red,
         ),
       );
@@ -506,17 +517,50 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
-  void _handlePaymentError(PaymentFailureResponse response) {
+  Future<void> _handlePaymentError(PaymentFailureResponse response) async {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Payment failed: ${response.message ?? 'Please try again.'}',
+    final orderId = _pendingOrderId;
+
+    if (orderId != null) {
+      try {
+        await ref.read(orderViewModelProvider.notifier).cancelOrder(orderId);
+
+        _pendingOrderId = null;
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Payment cancelled or failed. Your order has been cancelled.',
+            ),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Payment failed, but we could not update your order status. '
+              'Please contact support. Error: $error',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Payment failed: ${response.message ?? 'Please try again.'}',
+          ),
+          backgroundColor: Colors.red,
         ),
-        backgroundColor: Colors.red,
-      ),
-    );
+      );
+    }
   }
 
   void _handleExternalWallet(ExternalWalletResponse response) {
@@ -608,33 +652,44 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'No saved addresses found. Enter your delivery address below.',
+                'No saved addresses found. Enter your address below.',
               ),
             ),
           )
         else
-          Card(
-            child: Column(
-              children: addresses.map((address) {
-                return RadioListTile<String>(
-                  value: address.id,
-                  groupValue: _selectedAddressId,
-                  onChanged: (_) => _selectAddress(address),
-                  title: Row(
-                    children: [
-                      Expanded(child: Text(address.fullName)),
-                      if (address.isDefault) const Chip(label: Text('Default')),
-                    ],
-                  ),
-                  subtitle: Text(
-                    '${address.addressLine1}, '
-                    '${address.city}, ${address.state} '
-                    '${address.postalCode}\\n'
-                    'Phone: ${address.phone}',
-                  ),
-                  isThreeLine: true,
-                );
-              }).toList(),
+          RadioGroup<String>(
+            groupValue: _selectedAddressId,
+            onChanged: (value) {
+              if (value == null) return;
+
+              final address = addresses.firstWhere(
+                (address) => address.id == value,
+              );
+
+              _selectAddress(address);
+            },
+            child: Card(
+              child: Column(
+                children: addresses.map((address) {
+                  return RadioListTile<String>(
+                    value: address.id,
+                    title: Row(
+                      children: [
+                        Expanded(child: Text(address.fullName)),
+                        if (address.isDefault)
+                          const Chip(label: Text('Default')),
+                      ],
+                    ),
+                    subtitle: Text(
+                      '${address.addressLine1}, '
+                      '${address.city}, ${address.state} '
+                      '${address.postalCode}\n'
+                      'Phone: ${address.phone}',
+                    ),
+                    isThreeLine: true,
+                  );
+                }).toList(),
+              ),
             ),
           ),
 
