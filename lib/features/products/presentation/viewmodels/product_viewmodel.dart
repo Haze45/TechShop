@@ -92,7 +92,8 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       clearBrand: true,
     );
 
-    state = const AsyncLoading();
+    // Keep the existing Home screen visible.
+    state = AsyncData(current);
 
     try {
       final products = await _fetchProducts(page: 0, current: current);
@@ -102,10 +103,12 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
           products: products,
           currentPage: 0,
           hasMore: products.length == pageSize,
+          isLoadingMore: false,
         ),
       );
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+    } catch (error) {
+      // Preserve the existing screen and products if filtering fails.
+      state = AsyncData(current);
     }
   }
 
@@ -116,7 +119,8 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       clearCategory: true,
     );
 
-    state = const AsyncLoading();
+    // Keep the existing Home screen visible.
+    state = AsyncData(current);
 
     try {
       final products = await _fetchProducts(page: 0, current: current);
@@ -126,10 +130,12 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
           products: products,
           currentPage: 0,
           hasMore: products.length == pageSize,
+          isLoadingMore: false,
         ),
       );
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+    } catch (error) {
+      // Preserve the existing screen and products if filtering fails.
+      state = AsyncData(current);
     }
   }
 
@@ -139,12 +145,14 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       clearBrand: true,
     );
 
-    state = const AsyncLoading();
+    // Keep the existing Home screen visible.
+    state = AsyncData(current);
 
     try {
       final products = await ref.read(getProductsUseCaseProvider)(
         page: 0,
         limit: pageSize,
+        sortOption: current.sortOption.name,
       );
 
       state = AsyncData(
@@ -152,10 +160,12 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
           products: products,
           currentPage: 0,
           hasMore: products.length == pageSize,
+          isLoadingMore: false,
         ),
       );
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+    } catch (error) {
+      // Preserve the existing screen and products if filtering fails.
+      state = AsyncData(current);
     }
   }
 
