@@ -27,6 +27,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
+	<key>NSMicrophoneUsageDescription</key>
+    <string>TechShop uses your microphone to search for products by voice.</string>
+
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>TechShop converts your speech into product search text.</string>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>

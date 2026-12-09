@@ -3,10 +3,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../comparison/presentation/providers/comparison_provider.dart';
 
-class HomeSearchHeader extends ConsumerWidget {
+class HomeSearchHeader extends ConsumerStatefulWidget {
   const HomeSearchHeader({
     super.key,
     required this.onTap,
@@ -17,15 +18,116 @@ class HomeSearchHeader extends ConsumerWidget {
   final double topInset;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeSearchHeader> createState() => _HomeSearchHeaderState();
+}
+
+class _HomeSearchHeaderState extends ConsumerState<HomeSearchHeader> {
+  late final stt.SpeechToText _speech;
+
+  bool _isListening = false;
+  bool _isAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _speech = stt.SpeechToText();
+  }
+
+  Future<void> _startVoiceSearch() async {
+    try {
+      _isAvailable = await _speech.initialize(
+        onStatus: (status) {
+          if (mounted) {
+            setState(() {
+              _isListening = status == 'listening';
+            });
+          }
+        },
+        onError: (error) {
+          if (mounted) {
+            setState(() => _isListening = false);
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Speech recognition error: ${error.errorMsg}'),
+              ),
+            );
+          }
+        },
+      );
+
+      if (!_isAvailable) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Speech recognition is not available on this device.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (_isListening) {
+        await _speech.stop();
+        return;
+      }
+
+      await _speech.listen(
+        listenOptions: stt.SpeechListenOptions(
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 3),
+        ),
+        onResult: (result) {
+          if (result.finalResult) {
+            final query = result.recognizedWords.trim();
+
+            if (query.isNotEmpty && mounted) {
+              setState(() => _isListening = false);
+
+              _speech.stop();
+
+              context.push(
+                '/search/results?q=${Uri.encodeQueryComponent(query)}',
+              );
+            }
+          }
+        },
+      );
+
+      if (mounted) {
+        setState(() => _isListening = true);
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() => _isListening = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to start voice search: $error')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _speech.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isCompareSelected = ref.watch(comparisonProvider).isNotEmpty;
 
     return SliverPersistentHeader(
       pinned: true,
       floating: true,
       delegate: _HomeSearchHeaderDelegate(
-        onTap: onTap,
-        topInset: topInset,
+        onTap: widget.onTap,
+        onMicTap: _startVoiceSearch,
+        isListening: _isListening,
+        topInset: widget.topInset,
         isCompareSelected: isCompareSelected,
       ),
     );
@@ -35,11 +137,15 @@ class HomeSearchHeader extends ConsumerWidget {
 class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
   const _HomeSearchHeaderDelegate({
     required this.onTap,
+    required this.onMicTap,
+    required this.isListening,
     required this.topInset,
     required this.isCompareSelected,
   });
 
   final VoidCallback onTap;
+  final VoidCallback onMicTap;
+  final bool isListening;
   final double topInset;
   final bool isCompareSelected;
 
@@ -69,11 +175,10 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
     return ClipRect(
       child: Stack(
         children: [
-          // Top fading edge using ShaderMask.
           Positioned.fill(
             child: ShaderMask(
               blendMode: BlendMode.dstIn,
-              shaderCallback: (Rect bounds) {
+              shaderCallback: (bounds) {
                 return const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -90,7 +195,6 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
             ),
           ),
 
-          // TechShop branding row.
           Positioned(
             top: topInset,
             left: 0,
@@ -118,7 +222,6 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
             ),
           ),
 
-          // Pinned search bar and Compare icon.
           Positioned(
             left: 0,
             right: 0,
@@ -128,59 +231,78 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(
                 children: [
-                  // Search field.
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(30),
                       child: Material(
                         color: colorScheme.surface.withValues(alpha: 0.94),
-                        child: InkWell(
-                          onTap: onTap,
-                          borderRadius: BorderRadius.circular(30),
-                          child: Container(
-                            height: 56,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant.withValues(
-                                  alpha: 0.65,
-                                ),
+                        child: Container(
+                          height: 56,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.65,
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.search,
-                                  size: 25,
-                                  color: colorScheme.onSurface,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    'Search smartphones and laptops',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      color: colorScheme.onSurfaceVariant,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: onTap,
+                                  borderRadius: BorderRadius.circular(30),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 16),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.search,
+                                          size: 25,
+                                          color: colorScheme.onSurface,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            'Search smartphones and laptops',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                Icon(
-                                  Icons.mic_none_rounded,
+                              ),
+
+                              IconButton(
+                                tooltip: isListening
+                                    ? 'Stop voice search'
+                                    : 'Search by voice',
+                                onPressed: onMicTap,
+                                icon: Icon(
+                                  isListening
+                                      ? Icons.mic
+                                      : Icons.mic_none_rounded,
+                                  color: isListening
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurface,
                                   size: 23,
-                                  color: colorScheme.onSurface,
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
 
-                  // Compare icon.
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeInOut,
@@ -231,6 +353,8 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _HomeSearchHeaderDelegate oldDelegate) {
     return oldDelegate.onTap != onTap ||
+        oldDelegate.onMicTap != onMicTap ||
+        oldDelegate.isListening != isListening ||
         oldDelegate.topInset != topInset ||
         oldDelegate.isCompareSelected != isCompareSelected;
   }
