@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../core/widgets/skeleton_product_grid.dart';
 import '../providers/search_providers.dart';
 import '../../../products/domain/entities/product_entity.dart';
@@ -182,27 +181,396 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     }
   }
 
-  Widget _buildSortMenu() {
-    return PopupMenuButton<String>(
-      tooltip: 'Sort products',
-      initialValue: _sortOption,
-      icon: const Icon(Icons.sort),
-      onSelected: (value) {
-        setState(() {
-          _sortOption = value;
-        });
+  String? _getCategoryName(List<Map<String, dynamic>> categories) {
+    for (final category in categories) {
+      if ((category['id'] as num).toInt() == _selectedCategoryId) {
+        return category['name']?.toString();
+      }
+    }
+    return _selectedCategoryId == null ? null : 'Category';
+  }
+
+  String? _getBrandName(List<Map<String, dynamic>> brands) {
+    for (final brand in brands) {
+      if ((brand['id'] as num).toInt() == _selectedBrandId) {
+        return brand['name']?.toString();
+      }
+    }
+    return _selectedBrandId == null ? null : 'Brand';
+  }
+
+  Widget _buildProductsToolbar({
+    required List<Map<String, dynamic>> categories,
+    required List<Map<String, dynamic>> brands,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final categoryName = _getCategoryName(categories);
+    final brandName = _getBrandName(brands);
+    final hasFilters = categoryName != null || brandName != null;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Products',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Text(
+                  '${_products.length} loaded',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildToolbarButton(
+                    icon: Icons.tune_rounded,
+                    label: 'Filter',
+                    onTap: () => _showFilterSheet(
+                      categories: categories,
+                      brands: brands,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildToolbarButton(
+                    icon: Icons.swap_vert_rounded,
+                    label: 'Sort',
+                    onTap: _showSortSheet,
+                  ),
+                ),
+              ],
+            ),
+            if (hasFilters) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (categoryName != null)
+                    _buildActiveFilterChip(
+                      label: categoryName,
+                      onRemove: () {
+                        setState(() {
+                          _selectedCategoryId = null;
+                        });
+                        _loadInitialResults();
+                      },
+                    ),
+                  if (brandName != null)
+                    _buildActiveFilterChip(
+                      label: brandName,
+                      onRemove: () {
+                        setState(() {
+                          _selectedBrandId = null;
+                        });
+                        _loadInitialResults();
+                      },
+                    ),
+                  ActionChip(
+                    label: const Text('Clear all'),
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    side: BorderSide.none,
+                    onPressed: () {
+                      setState(() {
+                        _selectedCategoryId = null;
+                        _selectedBrandId = null;
+                      });
+                      _loadInitialResults();
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbarButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return SizedBox(
+      height: 46,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, size: 19),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colorScheme.onSurface,
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(11),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActiveFilterChip({
+    required String label,
+    required VoidCallback onRemove,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return InputChip(
+      label: Text(label),
+      onDeleted: onRemove,
+      deleteIcon: const Icon(Icons.close_rounded, size: 15),
+      visualDensity: VisualDensity.compact,
+      backgroundColor: colorScheme.surfaceContainerHighest,
+      side: BorderSide.none,
+      labelStyle: TextStyle(
+        color: colorScheme.onSurface,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+
+  void _showSortSheet() {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sort Products',
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                RadioGroup<String>(
+                  groupValue: _sortOption,
+                  onChanged: (value) {
+                    if (value == null) return;
+
+                    setState(() {
+                      _sortOption = value;
+                    });
+
+                    Navigator.pop(sheetContext);
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const RadioListTile<String>(
+                        value: 'relevance',
+                        title: Text('Relevance'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      const RadioListTile<String>(
+                        value: 'price_low',
+                        title: Text('Price: Low to High'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      const RadioListTile<String>(
+                        value: 'price_high',
+                        title: Text('Price: High to Low'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       },
-      itemBuilder: (context) => [
-        const PopupMenuItem(value: 'relevance', child: Text('Relevance')),
-        const PopupMenuItem(
-          value: 'price_low',
-          child: Text('Price: Low to High'),
-        ),
-        const PopupMenuItem(
-          value: 'price_high',
-          child: Text('Price: High to Low'),
-        ),
-      ],
+    );
+  }
+
+  void _showFilterSheet({
+    required List<Map<String, dynamic>> categories,
+    required List<Map<String, dynamic>> brands,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    int? selectedCategory = _selectedCategoryId;
+    int? selectedBrand = _selectedBrandId;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  20 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Filter Products',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setSheetState(() {
+                                selectedCategory = null;
+                                selectedBrand = null;
+                              });
+                            },
+                            child: const Text('Reset'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Category',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('All'),
+                            selected: selectedCategory == null,
+                            onSelected: (_) {
+                              setSheetState(() {
+                                selectedCategory = null;
+                              });
+                            },
+                          ),
+                          ...categories.map((category) {
+                            final id = (category['id'] as num).toInt();
+                            final name =
+                                category['name']?.toString() ?? 'Category';
+
+                            return ChoiceChip(
+                              label: Text(name),
+                              selected: selectedCategory == id,
+                              onSelected: (_) {
+                                setSheetState(() {
+                                  selectedCategory = id;
+                                });
+                              },
+                            );
+                          }),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Brand',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('All'),
+                            selected: selectedBrand == null,
+                            onSelected: (_) {
+                              setSheetState(() {
+                                selectedBrand = null;
+                              });
+                            },
+                          ),
+                          ...brands.map((brand) {
+                            final id = (brand['id'] as num).toInt();
+                            final name = brand['name']?.toString() ?? 'Brand';
+
+                            return ChoiceChip(
+                              label: Text(name),
+                              selected: selectedBrand == id,
+                              onSelected: (_) {
+                                setSheetState(() {
+                                  selectedBrand = id;
+                                });
+                              },
+                            );
+                          }),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+
+                            setState(() {
+                              _selectedCategoryId = selectedCategory;
+                              _selectedBrandId = selectedBrand;
+                            });
+
+                            _loadInitialResults();
+                          },
+                          child: const Text('Apply Filters'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -290,92 +658,26 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     return const SizedBox(height: 16);
   }
 
-  Widget _buildCategoryFilter() {
-    final categoriesAsync = ref.watch(searchFilterCategoriesProvider);
-
-    return categoriesAsync.when(
-      loading: () => const SizedBox(width: 110, child: SkeletonBox(height: 38)),
-      error: (_, _) => const Text('Categories unavailable'),
-      data: (categories) {
-        return DropdownButton<int?>(
-          value: _selectedCategoryId,
-          hint: const Text('Category'),
-          underline: const SizedBox(),
-          items: [
-            const DropdownMenuItem<int?>(
-              value: null,
-              child: Text('All categories'),
-            ),
-            ...categories.map((category) {
-              final id = (category['id'] as num).toInt();
-
-              return DropdownMenuItem<int?>(
-                value: id,
-                child: Text(category['name'].toString()),
-              );
-            }),
-          ],
-          onChanged: (value) {
-            if (_selectedCategoryId == value) return;
-
-            setState(() {
-              _selectedCategoryId = value;
-            });
-
-            _loadInitialResults();
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildBrandFilter() {
-    final brandsAsync = ref.watch(searchFilterBrandsProvider);
-
-    return brandsAsync.when(
-      loading: () => const SizedBox(width: 90, child: SkeletonBox(height: 38)),
-      error: (_, _) => const Text('Brands unavailable'),
-      data: (brands) {
-        return DropdownButton<int?>(
-          value: _selectedBrandId,
-          hint: const Text('Brand'),
-          underline: const SizedBox(),
-          items: [
-            const DropdownMenuItem<int?>(
-              value: null,
-              child: Text('All brands'),
-            ),
-            ...brands.map((brand) {
-              final id = (brand['id'] as num).toInt();
-
-              return DropdownMenuItem<int?>(
-                value: id,
-                child: Text(brand['name'].toString()),
-              );
-            }),
-          ],
-          onChanged: (value) {
-            if (_selectedBrandId == value) return;
-
-            setState(() {
-              _selectedBrandId = value;
-            });
-
-            _loadInitialResults();
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final displayedProducts = _sortedProducts;
+    final categories = ref
+        .watch(searchFilterCategoriesProvider)
+        .when(
+          data: (data) => data,
+          loading: () => <Map<String, dynamic>>[],
+          error: (error, stackTrace) => <Map<String, dynamic>>[],
+        );
+
+    final brands = ref
+        .watch(searchFilterBrandsProvider)
+        .when(
+          data: (data) => data,
+          loading: () => <Map<String, dynamic>>[],
+          error: (error, stackTrace) => <Map<String, dynamic>>[],
+        );
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Results for "${widget.query}"'),
-        actions: [_buildSortMenu()],
-      ),
+      appBar: AppBar(title: Text('Results for "${widget.query}"')),
       body: _isInitialLoading
           ? const SkeletonProductGrid(itemCount: 6, childAspectRatio: 0.62)
           : _initialError != null
@@ -385,24 +687,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    '${displayedProducts.length} products loaded',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      Expanded(child: _buildCategoryFilter()),
-                      const SizedBox(width: 12),
-                      Expanded(child: _buildBrandFilter()),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
+                _buildProductsToolbar(categories: categories, brands: brands),
                 Expanded(
                   child: displayedProducts.isEmpty
                       ? const Center(

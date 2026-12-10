@@ -47,7 +47,7 @@ class _PromotionalBannerCarouselState extends State<PromotionalBannerCarousel> {
     return Column(
       children: [
         SizedBox(
-          height: 180,
+          height: 190,
           child: PageView.builder(
             controller: _pageController,
             itemCount: _banners.length,
@@ -77,23 +77,37 @@ class _PromotionalBannerCarouselState extends State<PromotionalBannerCarousel> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            banner['tag'] as String,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Text(
+                              banner['tag'] as String,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           Text(
                             banner['title'] as String,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 20,
+                              fontSize: 21,
+                              height: 1.15,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -102,9 +116,10 @@ class _PromotionalBannerCarouselState extends State<PromotionalBannerCarousel> {
                             banner['subtitle'] as String,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.85),
                               fontSize: 11,
+                              height: 1.4,
                             ),
                           ),
                         ],
@@ -113,10 +128,23 @@ class _PromotionalBannerCarouselState extends State<PromotionalBannerCarousel> {
                     const SizedBox(width: 8),
                     Expanded(
                       flex: 2,
-                      child: Icon(
-                        banner['icon'] as IconData,
-                        size: 75,
-                        color: Colors.white.withValues(alpha: 0.9),
+                      child: Center(
+                        child: Container(
+                          width: 105,
+                          height: 105,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.13),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: Icon(
+                            banner['icon'] as IconData,
+                            size: 58,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ],

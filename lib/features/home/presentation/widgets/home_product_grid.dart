@@ -20,7 +20,7 @@ class HomeProductGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate(
           (context, index) {
@@ -37,10 +37,10 @@ class HomeProductGrid extends StatelessWidget {
           addAutomaticKeepAlives: false,
         ),
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 220,
+          maxCrossAxisExtent: 240,
           mainAxisSpacing: 14,
           crossAxisSpacing: 12,
-          childAspectRatio: 0.58,
+          childAspectRatio: 0.68,
         ),
       ),
     );

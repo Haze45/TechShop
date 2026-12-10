@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/product_model.dart';
 
 class ProductRemoteDataSource {
@@ -37,14 +38,27 @@ class ProductRemoteDataSource {
     int page = 0,
     int limit = 10,
     String sortOption = 'newest',
+    int? categoryId,
+    int? brandId,
   }) async {
     final from = page * limit;
     final to = from + limit - 1;
 
-    final response = await _sortProducts(
-      supabase.from('products').select(_productSelect).eq('is_active', true),
-      sortOption,
-    ).range(from, to);
+    var query = supabase
+        .from('products')
+        .select(_productSelect)
+        .eq('is_active', true);
+
+    // Apply both filters to the same Supabase query.
+    if (categoryId != null) {
+      query = query.eq('category_id', categoryId);
+    }
+
+    if (brandId != null) {
+      query = query.eq('brand_id', brandId);
+    }
+
+    final response = await _sortProducts(query, sortOption).range(from, to);
 
     return response
         .map<ProductModel>((json) => ProductModel.fromJson(json))

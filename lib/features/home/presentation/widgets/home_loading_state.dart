@@ -132,10 +132,10 @@ class HomeLoadingState extends StatelessWidget {
               childCount: 6,
             ),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 220,
+              maxCrossAxisExtent: 240,
               mainAxisSpacing: 14,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.58,
+              childAspectRatio: 0.68,
             ),
           ),
         ),

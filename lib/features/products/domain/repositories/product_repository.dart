@@ -5,6 +5,8 @@ abstract class ProductRepository {
     int page = 0,
     int limit = 10,
     String sortOption = 'newest',
+    int? categoryId,
+    int? brandId,
   });
 
   Future<List<ProductEntity>> getFeaturedProducts({int limit = 10});

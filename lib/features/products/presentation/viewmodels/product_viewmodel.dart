@@ -39,30 +39,12 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     required int page,
     required ProductState current,
   }) {
-    final sortOption = current.sortOption.name;
-
-    if (current.selectedCategoryId != null) {
-      return ref.read(getProductsByCategoryUseCaseProvider)(
-        categoryId: current.selectedCategoryId!,
-        page: page,
-        limit: pageSize,
-        sortOption: sortOption,
-      );
-    }
-
-    if (current.selectedBrandId != null) {
-      return ref.read(getProductsByBrandUseCaseProvider)(
-        brandId: current.selectedBrandId!,
-        page: page,
-        limit: pageSize,
-        sortOption: sortOption,
-      );
-    }
-
     return ref.read(getProductsUseCaseProvider)(
       page: page,
       limit: pageSize,
-      sortOption: sortOption,
+      sortOption: current.sortOption.name,
+      categoryId: current.selectedCategoryId,
+      brandId: current.selectedBrandId,
     );
   }
 
@@ -86,13 +68,15 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     }
   }
 
-  Future<void> filterByCategory(int categoryId) async {
-    final current = _currentState.copyWith(
+  Future<void> filterByCategory(int? categoryId) async {
+    final previous = _currentState;
+
+    final current = previous.copyWith(
       selectedCategoryId: categoryId,
-      clearBrand: true,
+      clearCategory: categoryId == null,
+      isLoadingMore: false,
     );
 
-    // Keep the existing Home screen visible.
     state = AsyncData(current);
 
     try {
@@ -106,20 +90,21 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
           isLoadingMore: false,
         ),
       );
-    } catch (error) {
-      // Preserve the existing screen and products if filtering fails.
-      state = AsyncData(current);
+    } catch (error, stackTrace) {
+      state = AsyncData(previous);
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
   Future<void> filterByBrand(int? brandId) async {
-    final current = _currentState.copyWith(
+    final previous = _currentState;
+
+    final current = previous.copyWith(
       selectedBrandId: brandId,
       clearBrand: brandId == null,
-      clearCategory: true,
+      isLoadingMore: false,
     );
 
-    // Keep the existing Home screen visible.
     state = AsyncData(current);
 
     try {
@@ -133,27 +118,25 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
           isLoadingMore: false,
         ),
       );
-    } catch (error) {
-      // Preserve the existing screen and products if filtering fails.
-      state = AsyncData(current);
+    } catch (error, stackTrace) {
+      state = AsyncData(previous);
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
   Future<void> clearFilters() async {
-    final current = _currentState.copyWith(
+    final previous = _currentState;
+
+    final current = previous.copyWith(
       clearCategory: true,
       clearBrand: true,
+      isLoadingMore: false,
     );
 
-    // Keep the existing Home screen visible.
     state = AsyncData(current);
 
     try {
-      final products = await ref.read(getProductsUseCaseProvider)(
-        page: 0,
-        limit: pageSize,
-        sortOption: current.sortOption.name,
-      );
+      final products = await _fetchProducts(page: 0, current: current);
 
       state = AsyncData(
         current.copyWith(
@@ -163,9 +146,9 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
           isLoadingMore: false,
         ),
       );
-    } catch (error) {
-      // Preserve the existing screen and products if filtering fails.
-      state = AsyncData(current);
+    } catch (error, stackTrace) {
+      state = AsyncData(previous);
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
@@ -222,6 +205,36 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     } catch (error, stackTrace) {
       state = AsyncData(previous);
 
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<void> applyFilters({int? categoryId, int? brandId}) async {
+    final previous = _currentState;
+
+    final current = previous.copyWith(
+      selectedCategoryId: categoryId,
+      selectedBrandId: brandId,
+      clearCategory: categoryId == null,
+      clearBrand: brandId == null,
+      isLoadingMore: false,
+    );
+
+    state = AsyncData(current);
+
+    try {
+      final products = await _fetchProducts(page: 0, current: current);
+
+      state = AsyncData(
+        current.copyWith(
+          products: products,
+          currentPage: 0,
+          hasMore: products.length == pageSize,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (error, stackTrace) {
+      state = AsyncData(previous);
       Error.throwWithStackTrace(error, stackTrace);
     }
   }

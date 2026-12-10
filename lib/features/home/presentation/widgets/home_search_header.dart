@@ -264,7 +264,7 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Text(
-                                            'Search smartphones and laptops',
+                                            'Search products, brands and categories',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -280,19 +280,28 @@ class _HomeSearchHeaderDelegate extends SliverPersistentHeaderDelegate {
                                 ),
                               ),
 
-                              IconButton(
-                                tooltip: isListening
-                                    ? 'Stop voice search'
-                                    : 'Search by voice',
-                                onPressed: onMicTap,
-                                icon: Icon(
-                                  isListening
-                                      ? Icons.mic
-                                      : Icons.mic_none_rounded,
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                decoration: BoxDecoration(
                                   color: isListening
-                                      ? colorScheme.primary
-                                      : colorScheme.onSurface,
-                                  size: 23,
+                                      ? colorScheme.primaryContainer
+                                      : Colors.transparent,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: IconButton(
+                                  tooltip: isListening
+                                      ? 'Stop voice search'
+                                      : 'Search by voice',
+                                  onPressed: onMicTap,
+                                  icon: Icon(
+                                    isListening
+                                        ? Icons.mic
+                                        : Icons.mic_none_rounded,
+                                    color: isListening
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurface,
+                                    size: 23,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 6),

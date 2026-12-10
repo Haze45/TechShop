@@ -12,11 +12,15 @@ class ProductRepositoryImpl implements ProductRepository {
     int page = 0,
     int limit = 10,
     String sortOption = 'newest',
+    int? categoryId,
+    int? brandId,
   }) {
     return remoteDataSource.getProducts(
       page: page,
       limit: limit,
       sortOption: sortOption,
+      categoryId: categoryId,
+      brandId: brandId,
     );
   }
 

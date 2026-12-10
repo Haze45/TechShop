@@ -22,7 +22,6 @@ import '../widgets/home_floating_navigation.dart';
 import '../widgets/home_loading_state.dart';
 import '../widgets/home_product_carousel_section.dart';
 import '../widgets/home_product_grid.dart';
-import '../widgets/home_product_section_header.dart';
 import '../widgets/home_search_header.dart';
 import '../widgets/home_sort_dropdown.dart';
 
@@ -233,18 +232,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
 
-                // Product Sorting
-                SliverToBoxAdapter(
-                  child: HomeSortDropdown(
-                    state: productState,
-                    onSortChanged: (option) {
-                      ref
-                          .read(productViewModelProvider.notifier)
-                          .sortProducts(option);
-                    },
-                  ),
-                ),
-
                 // Featured products
                 if (productState.selectedCategoryId == null &&
                     productState.selectedBrandId == null &&
@@ -296,10 +283,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: PersonalizedRecommendationsSection(),
                   ),
 
-                // Product section heading
+                // Product toolbar: count, filter, sort and active filters.
                 SliverToBoxAdapter(
                   key: _allProductsKey,
-                  child: HomeProductSectionHeader(state: productState),
+                  child: HomeProductToolbar(
+                    state: productState,
+                    onSortChanged: (option) {
+                      ref
+                          .read(productViewModelProvider.notifier)
+                          .sortProducts(option);
+                    },
+                    onCategorySelected: (categoryId) {
+                      final viewModel = ref.read(
+                        productViewModelProvider.notifier,
+                      );
+
+                      if (categoryId == null) {
+                        viewModel.clearFilters();
+                      } else {
+                        viewModel.filterByCategory(categoryId);
+                      }
+                    },
+                    onBrandSelected: (brandId) {
+                      ref
+                          .read(productViewModelProvider.notifier)
+                          .filterByBrand(brandId);
+                    },
+                    onClearFilters: () {
+                      ref
+                          .read(productViewModelProvider.notifier)
+                          .clearFilters();
+                    },
+                    onFiltersApplied: (categoryId, brandId) {
+                      ref
+                          .read(productViewModelProvider.notifier)
+                          .applyFilters(
+                            categoryId: categoryId,
+                            brandId: brandId,
+                          );
+                    },
+                  ),
                 ),
 
                 // Product grid / empty state

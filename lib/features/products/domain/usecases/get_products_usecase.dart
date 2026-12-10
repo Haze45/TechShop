@@ -10,11 +10,15 @@ class GetProductsUseCase {
     int page = 0,
     int limit = 10,
     String sortOption = 'newest',
+    int? categoryId,
+    int? brandId,
   }) {
     return repository.getProducts(
       page: page,
       limit: limit,
       sortOption: sortOption,
+      categoryId: categoryId,
+      brandId: brandId,
     );
   }
 }

@@ -20,7 +20,7 @@ class HomeBrandSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 12),
           child: Row(
             children: [
               Expanded(
@@ -32,7 +32,7 @@ class HomeBrandSection extends StatelessWidget {
               ),
               Text(
                 '${state.brands.length} Brands',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: colorScheme.primary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -40,8 +40,9 @@ class HomeBrandSection extends StatelessWidget {
             ],
           ),
         ),
+
         SizedBox(
-          height: 44,
+          height: 36,
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -51,18 +52,15 @@ class HomeBrandSection extends StatelessWidget {
                 selected: state.selectedBrandId == null,
                 onTap: () => onBrandSelected(null),
               ),
-              const SizedBox(width: 8),
+
               ...state.brands.map((brand) {
                 final brandId = (brand['id'] as num).toInt();
                 final brandName = brand['name'] as String;
 
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: _BrandChip(
-                    label: brandName,
-                    selected: state.selectedBrandId == brandId,
-                    onTap: () => onBrandSelected(brandId),
-                  ),
+                return _BrandChip(
+                  label: brandName,
+                  selected: state.selectedBrandId == brandId,
+                  onTap: () => onBrandSelected(brandId),
                 );
               }),
             ],
@@ -88,21 +86,43 @@ class _BrandChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      selectedColor: colorScheme.primary,
-      backgroundColor: colorScheme.surface,
-      side: BorderSide(
-        color: selected ? colorScheme.primary : colorScheme.outlineVariant,
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeInOut,
+        child: Material(
+          color: selected
+              ? colorScheme.primary
+              : colorScheme.surfaceContainerLow,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected
+                  ? colorScheme.primary
+                  : colorScheme.outlineVariant.withValues(alpha: 0.55),
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const StadiumBorder(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Center(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: selected
+                        ? colorScheme.onPrimary
+                        : colorScheme.onSurface,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-      labelStyle: TextStyle(
-        color: selected ? colorScheme.onPrimary : colorScheme.onSurface,
-        fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
   }
 }
