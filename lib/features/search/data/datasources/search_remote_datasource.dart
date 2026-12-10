@@ -89,6 +89,10 @@ class SearchRemoteDataSource {
     double matchThreshold = 0.30,
     int? categoryId,
     int? brandId,
+    double? minPrice,
+    double? maxPrice,
+    bool inStockOnly = false,
+    bool discountOnly = false,
   }) async {
     final searchQuery = query.trim();
 
@@ -111,6 +115,10 @@ class SearchRemoteDataSource {
         'match_threshold': matchThreshold,
         'category_id': categoryId,
         'brand_id': brandId,
+        'min_price': minPrice,
+        'max_price': maxPrice,
+        'in_stock_only': inStockOnly,
+        'discount_only': discountOnly,
       },
     );
 

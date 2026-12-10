@@ -22,6 +22,11 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   String _sortOption = 'relevance';
   int? _selectedCategoryId;
   int? _selectedBrandId;
+  double? _minPrice;
+  double? _maxPrice;
+
+  bool _inStockOnly = false;
+  bool _discountOnly = false;
 
   List<ProductEntity> get _sortedProducts {
     final products = List<ProductEntity>.from(_products);
@@ -99,6 +104,10 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             matchThreshold: 0.30,
             categoryId: _selectedCategoryId,
             brandId: _selectedBrandId,
+            minPrice: _minPrice,
+            maxPrice: _maxPrice,
+            inStockOnly: _inStockOnly,
+            discountOnly: _discountOnly,
           );
 
       if (!mounted || requestVersion != _requestVersion) return;
@@ -155,6 +164,10 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             matchThreshold: 0.30,
             categoryId: _selectedCategoryId,
             brandId: _selectedBrandId,
+            minPrice: _minPrice,
+            maxPrice: _maxPrice,
+            inStockOnly: _inStockOnly,
+            discountOnly: _discountOnly,
           );
 
       if (!mounted || requestVersion != _requestVersion) return;
@@ -204,9 +217,17 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     required List<Map<String, dynamic>> brands,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+
     final categoryName = _getCategoryName(categories);
     final brandName = _getBrandName(brands);
-    final hasFilters = categoryName != null || brandName != null;
+
+    final hasFilters =
+        categoryName != null ||
+        brandName != null ||
+        _minPrice != null ||
+        _maxPrice != null ||
+        _inStockOnly ||
+        _discountOnly;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -271,9 +292,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                     _buildActiveFilterChip(
                       label: categoryName,
                       onRemove: () {
-                        setState(() {
-                          _selectedCategoryId = null;
-                        });
+                        setState(() => _selectedCategoryId = null);
                         _loadInitialResults();
                       },
                     ),
@@ -281,9 +300,36 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                     _buildActiveFilterChip(
                       label: brandName,
                       onRemove: () {
+                        setState(() => _selectedBrandId = null);
+                        _loadInitialResults();
+                      },
+                    ),
+                  if (_minPrice != null || _maxPrice != null)
+                    _buildActiveFilterChip(
+                      label:
+                          '₹${_minPrice?.toStringAsFixed(0) ?? '0'}'
+                          ' - ₹${_maxPrice?.toStringAsFixed(0) ?? 'Any'}',
+                      onRemove: () {
                         setState(() {
-                          _selectedBrandId = null;
+                          _minPrice = null;
+                          _maxPrice = null;
                         });
+                        _loadInitialResults();
+                      },
+                    ),
+                  if (_inStockOnly)
+                    _buildActiveFilterChip(
+                      label: 'In Stock',
+                      onRemove: () {
+                        setState(() => _inStockOnly = false);
+                        _loadInitialResults();
+                      },
+                    ),
+                  if (_discountOnly)
+                    _buildActiveFilterChip(
+                      label: 'Discounted',
+                      onRemove: () {
+                        setState(() => _discountOnly = false);
                         _loadInitialResults();
                       },
                     ),
@@ -296,6 +342,10 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                       setState(() {
                         _selectedCategoryId = null;
                         _selectedBrandId = null;
+                        _minPrice = null;
+                        _maxPrice = null;
+                        _inStockOnly = false;
+                        _discountOnly = false;
                       });
                       _loadInitialResults();
                     },
@@ -429,6 +479,20 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     int? selectedCategory = _selectedCategoryId;
     int? selectedBrand = _selectedBrandId;
 
+    double? selectedMinPrice = _minPrice;
+    double? selectedMaxPrice = _maxPrice;
+
+    bool selectedInStock = _inStockOnly;
+    bool selectedDiscount = _discountOnly;
+
+    final minPriceController = TextEditingController(
+      text: selectedMinPrice?.toStringAsFixed(0) ?? '',
+    );
+
+    final maxPriceController = TextEditingController(
+      text: selectedMaxPrice?.toStringAsFixed(0) ?? '',
+    );
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -452,6 +516,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Header
                       Row(
                         children: [
                           Expanded(
@@ -466,19 +531,30 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                               setSheetState(() {
                                 selectedCategory = null;
                                 selectedBrand = null;
+                                selectedMinPrice = null;
+                                selectedMaxPrice = null;
+                                selectedInStock = false;
+                                selectedDiscount = false;
+
+                                minPriceController.clear();
+                                maxPriceController.clear();
                               });
                             },
                             child: const Text('Reset'),
                           ),
                         ],
                       ),
+
                       const SizedBox(height: 20),
+
+                      // Category
                       Text(
                         'Category',
                         style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 10),
+
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -509,13 +585,17 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                           }),
                         ],
                       ),
+
                       const SizedBox(height: 20),
+
+                      // Brand
                       Text(
                         'Brand',
                         style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 10),
+
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -545,17 +625,165 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                           }),
                         ],
                       ),
-                      const SizedBox(height: 24),
+
+                      const SizedBox(height: 20),
+
+                      // Price range
+                      Text(
+                        'Price Range',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 10),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: minPriceController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                labelText: 'Minimum Price',
+                                prefixText: '₹ ',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onChanged: (value) {
+                                selectedMinPrice = value.trim().isEmpty
+                                    ? null
+                                    : double.tryParse(value.trim());
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: maxPriceController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                labelText: 'Maximum Price',
+                                prefixText: '₹ ',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onChanged: (value) {
+                                selectedMaxPrice = value.trim().isEmpty
+                                    ? null
+                                    : double.tryParse(value.trim());
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // Availability
+                      Text(
+                        'Availability & Offers',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('In Stock Only'),
+                        subtitle: const Text(
+                          'Show products currently available',
+                        ),
+                        value: selectedInStock,
+                        onChanged: (value) {
+                          setSheetState(() {
+                            selectedInStock = value;
+                          });
+                        },
+                      ),
+
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Discounted Products Only'),
+                        subtitle: const Text(
+                          'Show products with an active discount',
+                        ),
+                        value: selectedDiscount,
+                        onChanged: (value) {
+                          setSheetState(() {
+                            selectedDiscount = value;
+                          });
+                        },
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // Apply
                       SizedBox(
                         width: double.infinity,
                         height: 48,
                         child: FilledButton(
                           onPressed: () {
+                            final minText = minPriceController.text.trim();
+                            final maxText = maxPriceController.text.trim();
+
+                            final min = minText.isEmpty
+                                ? null
+                                : double.tryParse(minText);
+
+                            final max = maxText.isEmpty
+                                ? null
+                                : double.tryParse(maxText);
+
+                            if ((minText.isNotEmpty && min == null) ||
+                                (maxText.isNotEmpty && max == null)) {
+                              ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Please enter valid price values.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+
+                            if ((min != null && min < 0) ||
+                                (max != null && max < 0)) {
+                              ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Price cannot be negative.'),
+                                ),
+                              );
+                              return;
+                            }
+
+                            if (min != null && max != null && min > max) {
+                              ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Minimum price cannot exceed maximum price.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+
                             Navigator.pop(sheetContext);
 
                             setState(() {
                               _selectedCategoryId = selectedCategory;
                               _selectedBrandId = selectedBrand;
+                              _minPrice = min;
+                              _maxPrice = max;
+                              _inStockOnly = selectedInStock;
+                              _discountOnly = selectedDiscount;
                             });
 
                             _loadInitialResults();
@@ -571,7 +799,10 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      minPriceController.dispose();
+      maxPriceController.dispose();
+    });
   }
 
   Widget _buildInitialError() {

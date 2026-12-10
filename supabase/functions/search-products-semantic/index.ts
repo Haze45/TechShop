@@ -144,7 +144,6 @@ Deno.serve(async (req: Request) => {
         return null;
       }
 
-      // Reject empty strings and non-numeric values.
       if (
         value === "" ||
         typeof value === "boolean" ||
@@ -183,7 +182,93 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 6. Validate semantic similarity threshold.
+    // 6. Validate price, stock and discount filters.
+    const parseOptionalPrice = (
+      value: unknown,
+      fieldName: string,
+    ): number | null => {
+      if (value === null || value === undefined) return null;
+
+      if (
+        value === "" ||
+        typeof value === "boolean" ||
+        typeof value === "object"
+      ) {
+        throw new Error(
+          `${fieldName} must be a non-negative number or null`,
+        );
+      }
+
+      const parsed = Number(value);
+
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        throw new Error(
+          `${fieldName} must be a non-negative number or null`,
+        );
+      }
+
+      return parsed;
+    };
+
+    const parseBoolean = (
+      value: unknown,
+      fieldName: string,
+    ): boolean => {
+      if (value === undefined || value === null) return false;
+
+      if (typeof value !== "boolean") {
+        throw new Error(`${fieldName} must be true or false`);
+      }
+
+      return value;
+    };
+
+    let minPrice: number | null;
+    let maxPrice: number | null;
+    let inStockOnly: boolean;
+    let discountOnly: boolean;
+
+    try {
+      minPrice = parseOptionalPrice(body.min_price, "min_price");
+      maxPrice = parseOptionalPrice(body.max_price, "max_price");
+
+      inStockOnly = parseBoolean(body.in_stock_only, "in_stock_only");
+      discountOnly = parseBoolean(body.discount_only, "discount_only");
+
+      if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+        throw new Error("Minimum price cannot exceed maximum price");
+      }
+    } catch (error) {
+      return jsonResponse(
+        {
+          error: error instanceof Error
+            ? error.message
+            : "Invalid price or availability filters",
+        },
+        400,
+      );
+    }
+
+    // Shared filter parameters for all database search calls.
+    const filterParams = {
+      p_category_id: categoryId,
+      p_brand_id: brandId,
+      p_min_price: minPrice,
+      p_max_price: maxPrice,
+      p_in_stock_only: inStockOnly,
+      p_discount_only: discountOnly,
+    };
+
+    const activeFilters = {
+      category_id: categoryId,
+      brand_id: brandId,
+      min_price: minPrice,
+      max_price: maxPrice,
+      in_stock_only: inStockOnly,
+      discount_only: discountOnly,
+    };
+
+    // 7. Validate semantic similarity threshold.
     const requestedThreshold = Number(body.match_threshold);
     const matchThreshold = Number.isFinite(requestedThreshold)
       ? Math.min(Math.max(requestedThreshold, 0), 1)
@@ -195,8 +280,7 @@ Deno.serve(async (req: Request) => {
       MAX_CANDIDATES,
     );
 
-    // 7. Fuzzy-only fallback.
-    // This also applies category and brand filters.
+    // 8. Fuzzy-only fallback.
     const runFuzzyFallback = async (reason: string) => {
       console.warn("Using fuzzy-only fallback:", reason);
 
@@ -207,8 +291,7 @@ Deno.serve(async (req: Request) => {
           p_page: page,
           p_limit: pageSize,
           p_sort_option: "newest",
-          p_category_id: categoryId,
-          p_brand_id: brandId,
+          ...filterParams,
         },
       );
 
@@ -242,22 +325,19 @@ Deno.serve(async (req: Request) => {
         count: results.length,
         has_more: results.length === pageSize,
         pagination_limited: false,
-        filters: {
-          category_id: categoryId,
-          brand_id: brandId,
-        },
+        filters: activeFilters,
         results,
       });
     };
 
-    // 8. Check Gemini API key.
+    // 9. Check Gemini API key.
     if (!geminiApiKey) {
       return await runFuzzyFallback(
         "Gemini API key is not configured",
       );
     }
 
-    // 9. Generate Gemini query embedding.
+    // 10. Generate Gemini query embedding.
     let geminiResponse: Response;
 
     try {
@@ -329,23 +409,21 @@ Deno.serve(async (req: Request) => {
 
     const queryEmbedding = `[${values.join(",")}]`;
 
-    // 10. Run filtered fuzzy and semantic searches in parallel.
+    // 11. Run filtered fuzzy and semantic searches in parallel.
     const [fuzzyResponse, semanticResponse] = await Promise.all([
       supabase.rpc("search_products_filtered", {
         p_query: query,
         p_page: 0,
         p_limit: candidateCount,
         p_sort_option: "newest",
-        p_category_id: categoryId,
-        p_brand_id: brandId,
+        ...filterParams,
       }),
 
       supabase.rpc("search_products_semantic_filtered", {
         query_embedding: queryEmbedding,
         match_count: candidateCount,
         match_threshold: matchThreshold,
-        p_category_id: categoryId,
-        p_brand_id: brandId,
+        ...filterParams,
       }),
     ]);
 
@@ -369,7 +447,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 11. Combine rankings using Reciprocal Rank Fusion.
+    // 12. Combine rankings using Reciprocal Rank Fusion.
     const hybridScores = new Map<
       string,
       {
@@ -429,7 +507,7 @@ Deno.serve(async (req: Request) => {
       },
     );
 
-    // 12. Sort combined results and extract requested page.
+    // 13. Sort combined results and extract requested page.
     const sortedResults = Array.from(hybridScores.values())
       .sort((a, b) => b.hybrid_score - a.hybrid_score);
 
@@ -450,10 +528,7 @@ Deno.serve(async (req: Request) => {
       count: results.length,
       has_more: hasMore,
       pagination_limited: paginationLimited,
-      filters: {
-        category_id: categoryId,
-        brand_id: brandId,
-      },
+      filters: activeFilters,
       results,
     });
   } catch (error) {

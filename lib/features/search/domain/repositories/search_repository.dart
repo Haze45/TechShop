@@ -16,6 +16,10 @@ abstract class SearchRepository {
     double matchThreshold = 0.30,
     int? categoryId,
     int? brandId,
+    double? minPrice,
+    double? maxPrice,
+    bool inStockOnly = false,
+    bool discountOnly = false,
   });
 
   Future<List<Map<String, dynamic>>> getCategories();

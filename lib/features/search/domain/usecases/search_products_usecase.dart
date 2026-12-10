@@ -28,6 +28,10 @@ class SearchProductsUseCase {
     double matchThreshold = 0.30,
     int? categoryId,
     int? brandId,
+    double? minPrice,
+    double? maxPrice,
+    bool inStockOnly = false,
+    bool discountOnly = false,
   }) {
     return repository.searchProductsSemantic(
       query,
@@ -36,6 +40,10 @@ class SearchProductsUseCase {
       matchThreshold: matchThreshold,
       categoryId: categoryId,
       brandId: brandId,
+      minPrice: minPrice,
+      maxPrice: maxPrice,
+      inStockOnly: inStockOnly,
+      discountOnly: discountOnly,
     );
   }
 }
