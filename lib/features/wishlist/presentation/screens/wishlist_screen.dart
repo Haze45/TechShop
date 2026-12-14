@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/skeleton_product_grid.dart';
+import '../../../home/presentation/widgets/home_floating_navigation.dart';
 import '../../../products/presentation/widgets/product_card.dart';
 import '../viewmodels/wishlist_state.dart';
 import '../viewmodels/wishlist_viewmodel.dart';
@@ -69,6 +70,7 @@ class WishlistScreen extends ConsumerWidget {
           return _buildWishlistContent(context, ref, wishlistState);
         },
       ),
+      bottomNavigationBar: const HomeFloatingNavigation(),
     );
   }
 

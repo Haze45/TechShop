@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
-import '../../../cart/presentation/viewmodels/cart_viewmodel.dart';
 import '../../../recently_viewed/presentation/widgets/recently_viewed_section.dart';
 import '../../../wishlist/presentation/viewmodels/wishlist_viewmodel.dart';
 
@@ -143,11 +141,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final productAsync = ref.watch(productViewModelProvider);
-    final cartItemCount = ref.watch(
-      cartViewModelProvider.select(
-        (asyncValue) => asyncValue.value?.totalItems ?? 0,
-      ),
-    );
     final wishlistProductIds = ref.watch(
       wishlistViewModelProvider.select(
         (asyncValue) => asyncValue.value?.wishlist?.items
@@ -156,13 +149,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
 
-    final wishlistItemCount = wishlistProductIds?.length ?? 0;
-
     return Scaffold(
-      bottomNavigationBar: HomeFloatingNavigation(
-        cartItemCount: cartItemCount,
-        wishlistItemCount: wishlistItemCount,
-      ),
+      bottomNavigationBar: const HomeFloatingNavigation(),
 
       body: productAsync.when(
         loading: () => const HomeLoadingState(),

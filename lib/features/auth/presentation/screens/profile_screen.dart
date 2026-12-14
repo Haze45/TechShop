@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../core/widgets/skeleton_detail.dart';
+import '../../../home/presentation/widgets/home_floating_navigation.dart';
 import '../providers/auth_providers.dart';
 
 final profileAvatarUrlProvider = FutureProvider.autoDispose<String?>((ref) {
@@ -471,6 +472,7 @@ class ProfileScreen extends ConsumerWidget {
           );
         },
       ),
+      bottomNavigationBar: const HomeFloatingNavigation(),
     );
   }
 }

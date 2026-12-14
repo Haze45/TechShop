@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../core/widgets/skeleton_list.dart';
+import '../../../home/presentation/widgets/home_floating_navigation.dart';
 import '../../domain/entities/cart_item_entity.dart';
 import '../viewmodels/cart_state.dart';
 import '../viewmodels/cart_viewmodel.dart';
@@ -89,6 +90,7 @@ class CartScreen extends ConsumerWidget {
           );
         },
       ),
+      bottomNavigationBar: const HomeFloatingNavigation(),
     );
   }
 
