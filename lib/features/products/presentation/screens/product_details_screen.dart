@@ -123,6 +123,15 @@ class ProductDetailsScreen extends ConsumerWidget {
           ComparisonButton(),
         ],
       ),
+      floatingActionButton: productAsync.value != null
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                context.push('/ai-assistant', extra: productAsync.value!);
+              },
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('Ask AI'),
+            )
+          : null,
       body: productAsync.when(
         loading: () => const SkeletonDetail(),
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../recently_viewed/presentation/widgets/recently_viewed_section.dart';
 import '../../../wishlist/presentation/viewmodels/wishlist_viewmodel.dart';
 
@@ -151,7 +152,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       bottomNavigationBar: const HomeFloatingNavigation(),
-
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push('/ai-assistant'),
+        icon: const Icon(Icons.auto_awesome),
+        label: const Text('Ask AI'),
+      ),
       body: productAsync.when(
         loading: () => const HomeLoadingState(),
 

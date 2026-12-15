@@ -102,4 +102,13 @@ class DeviceTokenService {
 
     debugPrint('FCM device token removed.');
   }
+
+  Future<void> dispose() async {
+    await _tokenSubscription?.cancel();
+    await _authSubscription?.cancel();
+
+    _tokenSubscription = null;
+    _authSubscription = null;
+    _started = false;
+  }
 }
