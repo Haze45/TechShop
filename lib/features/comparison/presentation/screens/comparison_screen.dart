@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/skeleton_box.dart';
-import '../../../../core/widgets/skeleton_product_grid.dart';
 import '../../../cart/presentation/viewmodels/cart_viewmodel.dart';
 import '../../../products/domain/entities/product_entity.dart';
 import '../../../products/presentation/providers/product_interaction_providers.dart';
@@ -16,21 +15,27 @@ class ComparisonScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedIds = ref.watch(comparisonProvider);
-    final productState = ref.watch(productViewModelProvider).value;
-    final brands = productState?.brands ?? [];
+
+    // Read brands safely while the product catalog is loading.
+    final productState = ref.watch(productViewModelProvider);
+    final brands = productState.asData?.value.brands ?? [];
 
     if (selectedIds.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('Compare Products')),
-        body: const Center(
+        body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.compare_arrows, size: 70, color: Colors.grey),
-              SizedBox(height: 16),
-              Text('No products selected for comparison'),
-              SizedBox(height: 8),
-              Text('Add products using the compare button.'),
+              Icon(
+                Icons.compare_arrows,
+                size: 70,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 16),
+              const Text('No products selected for comparison'),
+              const SizedBox(height: 8),
+              const Text('Add products using the compare button.'),
             ],
           ),
         ),
@@ -42,10 +47,18 @@ class ComparisonScreen extends ConsumerWidget {
         .toList();
 
     final isLoading = productAsyncList.any((item) => item.isLoading);
-    final hasError = productAsyncList.any((item) => item.hasError);
+
+    Object? loadError;
+
+    for (final item in productAsyncList) {
+      if (item.hasError) {
+        loadError = item.error;
+        break;
+      }
+    }
 
     final products = productAsyncList
-        .map((item) => item.value)
+        .map((item) => item.asData?.value)
         .whereType<ProductEntity>()
         .toList();
 
@@ -63,27 +76,49 @@ class ComparisonScreen extends ConsumerWidget {
         ],
       ),
       body: isLoading
-          ? const SkeletonProductGrid(
-              itemCount: 2,
-              crossAxisCount: 2,
-              childAspectRatio: 0.55,
-            )
-          : hasError
+          ? const Center(child: CircularProgressIndicator())
+          : loadError != null
           ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Unable to load comparison products.'),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: () {
-                      for (final id in selectedIds) {
-                        ref.invalidate(productDetailsProvider(id));
-                      }
-                    },
-                    child: const Text('Retry'),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 48,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Unable to load comparison products.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      loadError.toString(),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        for (final id in selectedIds) {
+                          ref.invalidate(productDetailsProvider(id));
+                        }
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : products.isEmpty
+          ? const Center(
+              child: Text(
+                'No product details could be loaded. Please try again.',
+                textAlign: TextAlign.center,
               ),
             )
           : _buildComparison(context, ref, products, brands),
@@ -112,38 +147,69 @@ class ComparisonScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            _buildSectionHeading(
+              context,
               'Selected Products (${products.length}/4)',
-              style: Theme.of(context).textTheme.titleLarge,
+              'Review the products you want to compare.',
             ),
+
             const SizedBox(height: 16),
 
             _buildProductCards(context, ref, products, brands),
 
             const SizedBox(height: 28),
 
-            Text(
+            _buildSectionHeading(
+              context,
               'Specification Comparison',
-              style: Theme.of(context).textTheme.titleLarge,
+              'Compare technical features side by side.',
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             _buildSpecificationsTable(context, products),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
 
-            Text(
-              'Product Comparison',
-              style: Theme.of(context).textTheme.titleLarge,
+            _buildSectionHeading(
+              context,
+              'Product Details',
+              'Compare pricing, availability and other details.',
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             _buildBasicComparisonTable(context, products, brands),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSectionHeading(
+    BuildContext context,
+    String title,
+    String subtitle,
+  ) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 
@@ -199,6 +265,9 @@ class ComparisonScreen extends ConsumerWidget {
     List<ProductEntity> products,
     List<Map<String, dynamic>> brands,
   ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -214,123 +283,221 @@ class ComparisonScreen extends ConsumerWidget {
                     ? primaryImages.first.imageUrl
                     : product.images.first.imageUrl);
 
+          final inStock = product.stockQuantity > 0;
+
           return Container(
             width: 190,
             margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade300),
-              borderRadius: BorderRadius.circular(12),
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: colors.outlineVariant),
+              boxShadow: [
+                BoxShadow(
+                  color: colors.shadow.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  height: 130,
-                  child: imageUrl == null
-                      ? const Icon(Icons.image_not_supported, size: 50)
-                      : CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          fit: BoxFit.contain,
-                          placeholder: (context, url) => const Padding(
-                            padding: EdgeInsets.all(8),
-                            child: SkeletonBox(
+                // Product image
+                ClipRRect(
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(18),
+                    topRight: Radius.circular(18),
+                  ),
+                  child: Container(
+                    height: 160,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(4),
+                    color: colors.surfaceContainerLow,
+                    child: imageUrl == null
+                        ? Icon(
+                            Icons.image_not_supported_outlined,
+                            size: 48,
+                            color: colors.onSurfaceVariant,
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            fit: BoxFit.contain,
+                            placeholder: (context, url) => const SkeletonBox(
                               width: double.infinity,
                               height: double.infinity,
                             ),
+                            errorWidget: (context, url, error) => Icon(
+                              Icons.broken_image_outlined,
+                              color: colors.onSurfaceVariant,
+                              size: 42,
+                            ),
                           ),
-                          errorWidget: (_, _, _) =>
-                              const Icon(Icons.broken_image),
+                  ),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Product name
+                      SizedBox(
+                        height: 36,
+                        child: Text(
+                          product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  product.name,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '₹${product.price.toStringAsFixed(0)}',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-                Text(
-                  'Brand: ${_getBrandName(product.brandId, brands)}',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: product.stockQuantity <= 0
-                        ? null
-                        : () async {
-                            try {
-                              await ref
-                                  .read(cartViewModelProvider.notifier)
-                                  .addToCart(
-                                    productId: product.id,
-                                    quantity: 1,
-                                  );
+                      ),
 
-                              try {
-                                await ref
-                                    .read(productInteractionRepositoryProvider)
-                                    .recordInteraction(
-                                      productId: product.id,
-                                      interactionType: 'add_to_cart',
+                      const SizedBox(height: 5),
+
+                      // Price
+                      Text(
+                        '₹${product.price.toStringAsFixed(0)}',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      if (product.compareAtPrice != null &&
+                          product.compareAtPrice! > product.price)
+                        Text(
+                          '₹${product.compareAtPrice!.toStringAsFixed(0)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+
+                      const SizedBox(height: 5),
+
+                      // Brand
+                      Text(
+                        _getBrandName(product.brandId, brands),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Stock status
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: inStock
+                                ? colors.primaryContainer
+                                : colors.errorContainer,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            inStock ? 'In Stock' : 'Out of Stock',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: inStock
+                                  ? colors.onPrimaryContainer
+                                  : colors.onErrorContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // Add to cart
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: !inStock
+                              ? null
+                              : () async {
+                                  try {
+                                    await ref
+                                        .read(cartViewModelProvider.notifier)
+                                        .addToCart(
+                                          productId: product.id,
+                                          quantity: 1,
+                                        );
+
+                                    try {
+                                      await ref
+                                          .read(
+                                            productInteractionRepositoryProvider,
+                                          )
+                                          .recordInteraction(
+                                            productId: product.id,
+                                            interactionType: 'add_to_cart',
+                                          );
+                                    } catch (error) {
+                                      debugPrint(
+                                        'Add-to-cart tracking failed: $error',
+                                      );
+                                    }
+
+                                    if (!context.mounted) return;
+
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          '${product.name} added to cart!',
+                                        ),
+                                      ),
                                     );
-                              } catch (error) {
-                                debugPrint(
-                                  'Add-to-cart tracking failed: $error',
-                                );
-                              }
+                                  } catch (error) {
+                                    if (!context.mounted) return;
 
-                              if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Unable to add product: $error',
+                                        ),
+                                        backgroundColor: colors.error,
+                                      ),
+                                    );
+                                  }
+                                },
+                          icon: const Icon(
+                            Icons.shopping_cart_outlined,
+                            size: 17,
+                          ),
+                          label: const Text('Add to Cart'),
+                        ),
+                      ),
 
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${product.name} added to cart!',
-                                  ),
-                                ),
-                              );
-                            } catch (error) {
-                              if (!context.mounted) return;
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Unable to add product: $error',
-                                  ),
-                                  backgroundColor: Colors.red,
-                                ),
-                              );
-                            }
+                      // Remove from comparison
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: () {
+                            ref
+                                .read(comparisonProvider.notifier)
+                                .removeProduct(product.id);
                           },
-                    icon: const Icon(Icons.shopping_cart_outlined),
-                    label: Text(
-                      product.stockQuantity <= 0
-                          ? 'Out of Stock'
-                          : 'Add to Cart',
-                    ),
+                          icon: const Icon(
+                            Icons.remove_circle_outline,
+                            size: 17,
+                          ),
+                          label: const Text('Remove'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.error,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-
-                TextButton.icon(
-                  onPressed: () {
-                    ref
-                        .read(comparisonProvider.notifier)
-                        .removeProduct(product.id);
-                  },
-                  icon: const Icon(Icons.remove_circle_outline),
-                  label: const Text('Remove'),
                 ),
               ],
             ),
@@ -351,73 +518,32 @@ class ComparisonScreen extends ConsumerWidget {
     }
 
     if (allKeys.isEmpty) {
-      return const Text('No specifications available.');
+      return _buildEmptyComparisonSection(
+        context,
+        'No specifications are available for these products.',
+      );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        columns: [
-          const DataColumn(label: Text('Specification')),
-          ...products.map(
-            (product) => DataColumn(
-              label: SizedBox(
-                width: 130,
-                child: Text(
-                  product.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ),
-        ],
-        rows: allKeys.map((key) {
-          final values = products
-              .map(
-                (product) =>
-                    product.specifications[key]?.toString() ?? 'Not specified',
-              )
-              .toSet();
+    final rows = allKeys.map((key) {
+      return MapEntry(
+        _formatLabel(key),
+        products.map((product) {
+          final value = product.specifications[key];
 
-          final hasDifference = values.length > 1;
+          if (value == null || value.toString().trim().isEmpty) {
+            return 'Not specified';
+          }
 
-          return DataRow(
-            cells: [
-              DataCell(
-                Text(
-                  _formatLabel(key),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-
-              ...products.map((product) {
-                final value =
-                    product.specifications[key]?.toString() ?? 'Not specified';
-
-                return DataCell(
-                  Container(
-                    width: 130,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: hasDifference
-                          ? Theme.of(context).colorScheme.primaryContainer
-                                .withValues(alpha: 0.35)
-                          : null,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      value,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                );
-              }),
-            ],
-          );
+          return value.toString();
         }).toList(),
-      ),
+      );
+    }).toList();
+
+    return _buildComparisonMatrix(
+      context: context,
+      products: products,
+      firstColumnTitle: 'Specification',
+      rows: rows,
     );
   }
 
@@ -432,38 +558,200 @@ class ComparisonScreen extends ConsumerWidget {
           ? 'Not available'
           : '₹${p.compareAtPrice!.toStringAsFixed(0)}',
       'Brand': (p) => _getBrandName(p.brandId, brands),
-      'Stock': (p) => p.isInStock ? 'In Stock' : 'Out of Stock',
+      'Availability': (p) => p.isInStock ? 'In Stock' : 'Out of Stock',
       'Stock Quantity': (p) => p.stockQuantity.toString(),
       'SKU': (p) => p.sku,
       'Featured': (p) => p.isFeatured ? 'Yes' : 'No',
     };
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        columns: [
-          const DataColumn(label: Text('Details')),
-          ...products.map(
-            (p) => DataColumn(
-              label: SizedBox(
-                width: 130,
-                child: Text(
-                  p.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+    final tableRows = rows.entries.map((entry) {
+      return MapEntry(entry.key, products.map(entry.value).toList());
+    }).toList();
+
+    return _buildComparisonMatrix(
+      context: context,
+      products: products,
+      firstColumnTitle: 'Details',
+      rows: tableRows,
+    );
+  }
+
+  Widget _buildComparisonMatrix({
+    required BuildContext context,
+    required List<ProductEntity> products,
+    required String firstColumnTitle,
+    required List<MapEntry<String, List<String>>> rows,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    const labelWidth = 125.0;
+    const productWidth = 155.0;
+
+    final tableWidth = labelWidth + (products.length * productWidth);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: tableWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Table header
+                Container(
+                  color: colors.surfaceContainerHighest,
+                  child: Row(
+                    children: [
+                      _buildMatrixCell(
+                        context: context,
+                        width: labelWidth,
+                        child: Text(
+                          firstColumnTitle,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      ...products.map(
+                        (product) => _buildMatrixCell(
+                          context: context,
+                          width: productWidth,
+                          child: Text(
+                            product.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+
+                Divider(height: 1, thickness: 1, color: colors.outlineVariant),
+
+                // Comparison rows
+                ...rows.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final row = entry.value;
+
+                  final values = row.value;
+
+                  final hasDifference = values.toSet().length > 1;
+
+                  final backgroundColor = index.isEven
+                      ? colors.surface
+                      : colors.surfaceContainerLow;
+
+                  return Container(
+                    color: backgroundColor,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Specification name
+                        _buildMatrixCell(
+                          context: context,
+                          width: labelWidth,
+                          backgroundColor: backgroundColor,
+                          child: Text(
+                            row.key,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+
+                        // Product values
+                        ...values.map((value) {
+                          return _buildMatrixCell(
+                            context: context,
+                            width: productWidth,
+                            backgroundColor: hasDifference
+                                ? colors.primaryContainer.withValues(
+                                    alpha: 0.22,
+                                  )
+                                : backgroundColor,
+                            child: Text(
+                              value,
+                              softWrap: true,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: value == 'Not specified'
+                                    ? colors.onSurfaceVariant
+                                    : colors.onSurface,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  );
+                }),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMatrixCell({
+    required BuildContext context,
+    required double width,
+    required Widget child,
+    Color? backgroundColor,
+  }) {
+    return Container(
+      width: width,
+      constraints: const BoxConstraints(minHeight: 58),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        border: Border(
+          right: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant
+                .withValues(alpha: 0.5),
+          ),
+        ),
+      ),
+      alignment: Alignment.centerLeft,
+      child: child,
+    );
+  }
+
+  Widget _buildEmptyComparisonSection(BuildContext context, String message) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.info_outline, size: 28, color: colors.onSurfaceVariant),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colors.onSurfaceVariant),
+          ),
         ],
-        rows: rows.entries.map((entry) {
-          return DataRow(
-            cells: [
-              DataCell(Text(entry.key)),
-              ...products.map((p) => DataCell(Text(entry.value(p)))),
-            ],
-          );
-        }).toList(),
       ),
     );
   }

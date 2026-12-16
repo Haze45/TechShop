@@ -211,9 +211,7 @@ class AiAssistantViewModel extends Notifier<AiAssistantState> {
     );
   }
 
-  void startNewConversation() {
-    final selectedProduct = state.selectedProduct;
-
+  void startNewConversation({ProductEntity? selectedProduct}) {
     state = AiAssistantState(selectedProduct: selectedProduct);
   }
 

@@ -21,16 +21,23 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   final TextEditingController _messageController = TextEditingController();
 
   final ScrollController _scrollController = ScrollController();
+  bool _isInitializing = true;
 
   @override
   void initState() {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final product = widget.initialProduct;
+      if (!mounted) return;
 
-      if (product != null && mounted) {
-        ref.read(aiAssistantViewModelProvider.notifier).selectProduct(product);
+      ref
+          .read(aiAssistantViewModelProvider.notifier)
+          .startNewConversation(selectedProduct: widget.initialProduct);
+
+      if (mounted) {
+        setState(() {
+          _isInitializing = false;
+        });
       }
     });
   }
@@ -87,6 +94,24 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(aiAssistantViewModelProvider);
     final colorScheme = Theme.of(context).colorScheme;
+
+    if (_isInitializing) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('TechShop AI'),
+              Text(
+                'Your personal shopping assistant',
+                style: TextStyle(fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(

@@ -129,7 +129,7 @@ class ProductDetailsScreen extends ConsumerWidget {
                 context.push('/ai-assistant', extra: productAsync.value!);
               },
               icon: const Icon(Icons.auto_awesome),
-              label: const Text('Ask AI'),
+              label: const Text('Ask'),
             )
           : null,
       body: productAsync.when(
